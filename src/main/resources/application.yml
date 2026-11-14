@@ -1,0 +1,32 @@
+server:
+  port: ${PORT:5001}
+
+spring:
+  application:
+    name: beatbound
+
+beatbound:
+  storage:
+    # true  -> stream MP3s from local-dir with HTTP Range support
+    # false -> return a presigned S3 URL (same as the Node app's default)
+    use-local: ${USE_LOCAL:false}
+    local-dir: ${SONGS_DIR:songs}
+  s3:
+    bucket: ${S3_BUCKET:}
+    region: ${AWS_REGION:us-east-1}
+    url-ttl: 1h
+
+management:
+  endpoints:
+    web:
+      # Serve actuator at the root so Prometheus lives at /metrics like the Node app
+      base-path: /
+      exposure:
+        include: health,prometheus
+      path-mapping:
+        prometheus: metrics
+  metrics:
+    distribution:
+      # Same histogram buckets as the Node app's prom-client config
+      slo:
+        "[http.server.requests]": 5ms,10ms,20ms,50ms,100ms,200ms,500ms,1s,2s,5s
