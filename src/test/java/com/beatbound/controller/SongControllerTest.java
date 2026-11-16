@@ -1,4 +1,4 @@
-package com.beatbound.song;
+package com.beatbound.controller;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -32,7 +32,7 @@ class SongControllerTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.count").value(20))
                 .andExpect(jsonPath("$.data[0].title").value("Flushed"))
-                .andExpect(jsonPath("$.data[0].license.credit_required").value(true));
+                .andExpect(jsonPath("$.data[0].license").value("CC BY-NC-ND"));
     }
 
     @Test
@@ -41,7 +41,7 @@ class SongControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.title").value("Dreamy 4"))
-                .andExpect(jsonPath("$.data.license.platform_notes").exists())
+                .andExpect(jsonPath("$.data.license").value("CC BY-NC"))
                 .andExpect(jsonPath("$.data.duration").doesNotExist());
     }
 

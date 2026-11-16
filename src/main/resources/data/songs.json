@@ -8,12 +8,7 @@
       "duration": 0,
       "file": "flushed.mp3",
       "source": "https://freemusicarchive.org/music/Ketsa/the-unveiling/flushed/",
-      "license": {
-        "type": "CC BY-NC-ND",
-        "credit_required": true,
-        "commercial_use": false,
-        "attribution": "Flushed by Ketsa (Free Music Archive)"
-      },
+      "license": "CC BY-NC-ND",
       "tags": ["electronic", "ambient", "instrumental"],
       "plays": 0,
       "likes": 0,
@@ -27,13 +22,7 @@
       "genre": "Electronic",
       "file": "dreamy.mp3",
       "source": "https://freemusicarchive.org/music/yurasoop/single/dreamy-4/",
-      "license": {
-        "type": "CC BY-NC",
-        "credit_required": true,
-        "commercial_use": false,
-        "platform_notes": "Not compatible with YouTube; may have issues with Instagram/Facebook",
-        "attribution": "Dreamy 4 by YuraSoop (Free Music Archive, CC BY-NC)"
-      },
+      "license": "CC BY-NC",
       "tags": ["electronic", "ambient"],
       "plays": 0,
       "likes": 0,
@@ -47,12 +36,7 @@
       "genre": "Ambient",
       "file": "cylinder-five.mp3",
       "source": "https://freemusicarchive.org/music/Chris_Zabriskie/Cylinders/Cylinder_Five/",
-      "license": {
-        "type": "CC BY",
-        "credit_required": true,
-        "commercial_use": true,
-        "attribution": "Cylinder Five by Chris Zabriskie (CC BY)"
-      },
+      "license": "CC BY",
       "tags": ["ambient", "instrumental"],
       "plays": 0,
       "likes": 0,
@@ -66,12 +50,7 @@
       "genre": "Electronic",
       "file": "night-owl.mp3",
       "source": "https://freemusicarchive.org/music/Broke_For_Free/Directionless_EP/Night_Owl/",
-      "license": {
-        "type": "CC BY",
-        "credit_required": true,
-        "commercial_use": true,
-        "attribution": "Night Owl by Broke For Free (CC BY)"
-      },
+      "license": "CC BY",
       "tags": ["electronic", "chill"],
       "plays": 0,
       "likes": 0,
@@ -85,12 +64,7 @@
       "genre": "Corporate",
       "file": "new-beginning.mp3",
       "source": "https://freemusicarchive.org/music/Scott_Holmes/inspiring-music/a-new-beginning/",
-      "license": {
-        "type": "CC BY",
-        "credit_required": true,
-        "commercial_use": true,
-        "attribution": "A New Beginning by Scott Holmes (CC BY)"
-      },
+      "license": "CC BY",
       "tags": ["inspirational", "corporate"],
       "plays": 0,
       "likes": 0,
@@ -104,12 +78,7 @@
       "genre": "Acoustic",
       "file": "clear-day.mp3",
       "source": "https://www.bensound.com/royalty-free-music/track/clear-day",
-      "license": {
-        "type": "Royalty Free",
-        "credit_required": true,
-        "commercial_use": true,
-        "attribution": "Clear Day by Bensound"
-      },
+      "license": "Royalty Free",
       "tags": ["acoustic", "happy"],
       "plays": 0,
       "likes": 0,
@@ -123,12 +92,7 @@
       "genre": "Pop",
       "file": "energy.mp3",
       "source": "https://www.bensound.com/royalty-free-music/track/energy",
-      "license": {
-        "type": "Royalty Free",
-        "credit_required": true,
-        "commercial_use": true,
-        "attribution": "Energy by Bensound"
-      },
+      "license": "Royalty Free",
       "tags": ["pop", "upbeat"],
       "plays": 0,
       "likes": 0,
@@ -142,12 +106,7 @@
       "genre": "Corporate",
       "file": "going-higher.mp3",
       "source": "https://www.bensound.com/royalty-free-music/track/going-higher",
-      "license": {
-        "type": "Royalty Free",
-        "credit_required": true,
-        "commercial_use": true,
-        "attribution": "Going Higher by Bensound"
-      },
+      "license": "Royalty Free",
       "tags": ["corporate", "motivational"],
       "plays": 0,
       "likes": 0,
@@ -161,12 +120,7 @@
       "genre": "Electronic",
       "file": "sunny.mp3",
       "source": "https://freemusicarchive.org/music/kodomoi/single/sunny/",
-      "license": {
-        "type": "CC BY-NC",
-        "credit_required": true,
-        "commercial_use": false,
-        "attribution": "Sunny by KODOMOi (CC BY-NC)"
-      },
+      "license": "CC BY-NC",
       "tags": ["electronic", "chill"],
       "plays": 0,
       "likes": 0,
@@ -180,12 +134,7 @@
       "genre": "Acoustic",
       "file": "better-days.mp3",
       "source": "https://www.bensound.com/royalty-free-music/track/better-days",
-      "license": {
-        "type": "Royalty Free",
-        "credit_required": true,
-        "commercial_use": true,
-        "attribution": "Better Days by Bensound"
-      },
+      "license": "Royalty Free",
       "tags": ["acoustic", "relax"],
       "plays": 0,
       "likes": 0,
@@ -199,12 +148,7 @@
       "genre": "Jazz",
       "file": "jazz-comedy.mp3",
       "source": "https://www.bensound.com/royalty-free-music/track/jazz-comedy",
-      "license": {
-        "type": "Royalty Free",
-        "credit_required": true,
-        "commercial_use": true,
-        "attribution": "Jazz Comedy by Bensound"
-      },
+      "license": "Royalty Free",
       "tags": ["jazz", "fun"],
       "plays": 0,
       "likes": 0,
@@ -218,12 +162,7 @@
       "genre": "Cinematic",
       "file": "memories.mp3",
       "source": "https://www.bensound.com/royalty-free-music/track/memories",
-      "license": {
-        "type": "Royalty Free",
-        "credit_required": true,
-        "commercial_use": true,
-        "attribution": "Memories by Bensound"
-      },
+      "license": "Royalty Free",
       "tags": ["cinematic", "emotional"],
       "plays": 0,
       "likes": 0,
@@ -237,12 +176,7 @@
       "genre": "Cinematic",
       "file": "slow-motion.mp3",
       "source": "https://www.bensound.com/royalty-free-music/track/slow-motion",
-      "license": {
-        "type": "Royalty Free",
-        "credit_required": true,
-        "commercial_use": true,
-        "attribution": "Slow Motion by Bensound"
-      },
+      "license": "Royalty Free",
       "tags": ["cinematic", "ambient"],
       "plays": 0,
       "likes": 0,
@@ -256,12 +190,7 @@
       "genre": "Cinematic",
       "file": "epic.mp3",
       "source": "https://www.bensound.com/royalty-free-music/track/epic",
-      "license": {
-        "type": "Royalty Free",
-        "credit_required": true,
-        "commercial_use": true,
-        "attribution": "Epic by Bensound"
-      },
+      "license": "Royalty Free",
       "tags": ["epic", "dramatic"],
       "plays": 0,
       "likes": 0,
@@ -275,12 +204,7 @@
       "genre": "Corporate",
       "file": "creative-minds.mp3",
       "source": "https://www.bensound.com/royalty-free-music/track/creative-minds",
-      "license": {
-        "type": "Royalty Free",
-        "credit_required": true,
-        "commercial_use": true,
-        "attribution": "Creative Minds by Bensound"
-      },
+      "license": "Royalty Free",
       "tags": ["corporate", "tech"],
       "plays": 0,
       "likes": 0,
@@ -294,12 +218,7 @@
       "genre": "Electronic",
       "file": "dubstep.mp3",
       "source": "https://www.bensound.com/royalty-free-music/track/dubstep",
-      "license": {
-        "type": "Royalty Free",
-        "credit_required": true,
-        "commercial_use": true,
-        "attribution": "Dubstep by Bensound"
-      },
+      "license": "Royalty Free",
       "tags": ["electronic", "bass"],
       "plays": 0,
       "likes": 0,
@@ -313,12 +232,7 @@
       "genre": "Acoustic",
       "file": "ukulele.mp3",
       "source": "https://www.bensound.com/royalty-free-music/track/ukulele",
-      "license": {
-        "type": "Royalty Free",
-        "credit_required": true,
-        "commercial_use": true,
-        "attribution": "Ukulele by Bensound"
-      },
+      "license": "Royalty Free",
       "tags": ["happy", "acoustic"],
       "plays": 0,
       "likes": 0,
@@ -332,12 +246,7 @@
       "genre": "Pop",
       "file": "once-again.mp3",
       "source": "https://www.bensound.com/royalty-free-music/track/once-again",
-      "license": {
-        "type": "Royalty Free",
-        "credit_required": true,
-        "commercial_use": true,
-        "attribution": "Once Again by Bensound"
-      },
+      "license": "Royalty Free",
       "tags": ["pop", "bright"],
       "plays": 0,
       "likes": 0,
@@ -351,12 +260,7 @@
       "genre": "Funk",
       "file": "funky-element.mp3",
       "source": "https://www.bensound.com/royalty-free-music/track/funky-element",
-      "license": {
-        "type": "Royalty Free",
-        "credit_required": true,
-        "commercial_use": true,
-        "attribution": "Funky Element by Bensound"
-      },
+      "license": "Royalty Free",
       "tags": ["funk", "groove"],
       "plays": 0,
       "likes": 0,
@@ -370,12 +274,7 @@
       "genre": "Acoustic",
       "file": "tenderness.mp3",
       "source": "https://www.bensound.com/royalty-free-music/track/tenderness",
-      "license": {
-        "type": "Royalty Free",
-        "credit_required": true,
-        "commercial_use": true,
-        "attribution": "Tenderness by Bensound"
-      },
+      "license": "Royalty Free",
       "tags": ["acoustic", "soft"],
       "plays": 0,
       "likes": 0,

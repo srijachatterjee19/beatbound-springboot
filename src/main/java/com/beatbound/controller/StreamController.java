@@ -1,4 +1,4 @@
-package com.beatbound.stream;
+package com.beatbound.controller;
 
 import java.util.regex.Pattern;
 
@@ -7,7 +7,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.beatbound.common.SongNotFoundException;
+import com.beatbound.exception.SongNotFoundException;
+import com.beatbound.service.StreamingStrategy;
 
 @RestController
 public class StreamController {

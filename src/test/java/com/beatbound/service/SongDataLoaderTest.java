@@ -1,0 +1,50 @@
+package com.beatbound.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.DefaultApplicationArguments;
+import org.springframework.boot.test.context.SpringBootTest;
+
+import com.beatbound.model.Song;
+import com.beatbound.repository.SongRepository;
+
+@SpringBootTest
+class SongDataLoaderTest {
+
+    @Autowired
+    SongRepository repository;
+
+    @Autowired
+    SongDataLoader loader;
+
+    @Test
+    void seedsAllSongsFromJson() {
+        assertThat(repository.count()).isEqualTo(20);
+    }
+
+    @Test
+    void runningAgainDoesNotDuplicate() throws Exception {
+        loader.run(new DefaultApplicationArguments());
+        assertThat(repository.count()).isEqualTo(20);
+    }
+
+    @Test
+    void roundTripsLicenseAndTagsInOrder() {
+        Song song = repository.findWithTagsById("1").orElseThrow();
+        assertThat(song.getTitle()).isEqualTo("Flushed");
+        assertThat(song.getTags()).containsExactly("electronic", "ambient", "instrumental");
+        assertThat(song.getLicense()).isEqualTo("CC BY-NC-ND");
+    }
+
+    @Autowired
+    SongService songService;
+
+    @Test
+    void keepsCatalogueOrder() {
+        assertThat(songService.getAllSongs()).extracting(Song::getId)
+                .startsWith("1", "2", "3")
+                .endsWith("19", "20");
+    }
+}

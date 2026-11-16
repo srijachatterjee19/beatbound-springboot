@@ -1,4 +1,4 @@
-package com.beatbound.stream;
+package com.beatbound.service;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -9,8 +9,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
-import com.beatbound.common.SongNotFoundException;
 import com.beatbound.config.BeatboundProperties;
+import com.beatbound.exception.SongNotFoundException;
 
 /**
  * Streams MP3s from the local songs directory.

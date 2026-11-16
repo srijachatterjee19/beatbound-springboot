@@ -1,4 +1,4 @@
-package com.beatbound.song;
+package com.beatbound.controller;
 
 import java.util.List;
 
@@ -7,26 +7,27 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.beatbound.common.ApiResponse;
-import com.beatbound.common.SongNotFoundException;
+import com.beatbound.dto.ApiResponse;
+import com.beatbound.model.Song;
+import com.beatbound.service.SongService;
 
 @RestController
 @RequestMapping("/api/music/songs")
 public class SongController {
 
-    private final SongRepository songs;
+    private final SongService songService;
 
-    public SongController(SongRepository songs) {
-        this.songs = songs;
+    public SongController(SongService songService) {
+        this.songService = songService;
     }
 
     @GetMapping
     public ApiResponse<List<Song>> getSongs() {
-        return ApiResponse.list(songs.findAll());
+        return ApiResponse.list(songService.getAllSongs());
     }
 
     @GetMapping("/{id}")
     public ApiResponse<Song> getSong(@PathVariable String id) {
-        return ApiResponse.ok(songs.findById(id).orElseThrow(() -> new SongNotFoundException(id)));
+        return ApiResponse.ok(songService.getSong(id));
     }
 }

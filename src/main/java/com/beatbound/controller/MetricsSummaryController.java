@@ -1,4 +1,4 @@
-package com.beatbound.metrics;
+package com.beatbound.controller;
 
 import java.util.LinkedHashMap;
 import java.util.List;

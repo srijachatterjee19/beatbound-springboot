@@ -1,4 +1,4 @@
-package com.beatbound.stream;
+package com.beatbound.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -10,12 +10,12 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import com.beatbound.config.BeatboundProperties;
-
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+
+import com.beatbound.config.BeatboundProperties;
 
 /** Presigning is a local signing operation, so this runs without network access or real credentials. */
 class S3StreamingStrategyTest {

@@ -1,4 +1,4 @@
-package com.beatbound.common;
+package com.beatbound.exception;
 
 public class SongNotFoundException extends RuntimeException {
 

@@ -1,4 +1,4 @@
-package com.beatbound.stream;
+package com.beatbound.service;
 
 import org.springframework.http.ResponseEntity;
 

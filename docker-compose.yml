@@ -1,0 +1,20 @@
+# Local PostgreSQL for development:  docker compose up -d
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: beatbound
+      POSTGRES_USER: beatbound
+      POSTGRES_PASSWORD: beatbound
+    ports:
+      # host port is configurable in case 5432 is taken: DB_PORT=5433 docker compose up -d
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - beatbound-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U beatbound"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  beatbound-db:

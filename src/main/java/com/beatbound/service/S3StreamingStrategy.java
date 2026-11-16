@@ -1,4 +1,4 @@
-package com.beatbound.stream;
+package com.beatbound.service;
 
 import java.time.Duration;
 import java.util.Map;
@@ -10,11 +10,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
-import com.beatbound.config.BeatboundProperties;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+
+import com.beatbound.config.BeatboundProperties;
 
 /**
  * Returns { "url": "<presigned S3 GET URL>" }. The client then plays the audio straight from S3,

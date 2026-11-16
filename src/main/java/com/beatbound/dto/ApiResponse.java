@@ -1,4 +1,4 @@
-package com.beatbound.common;
+package com.beatbound.dto;
 
 import java.util.List;
 
