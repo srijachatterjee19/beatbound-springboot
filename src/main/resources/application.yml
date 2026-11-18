@@ -14,6 +14,24 @@ spring:
       ddl-auto: validate
     # Don't keep a DB session open while the JSON response is written
     open-in-view: false
+  flyway:
+    # Shared migrations, plus database-specific ones (db/migration/postgresql has the pg_trgm
+    # search indexes; the H2 test database has no such folder and skips them)
+    locations: classpath:db/migration/common,classpath:db/migration/{vendor}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      # Fail fast: if Redis is slow or down, give up quickly and read from Postgres instead
+      connect-timeout: 200ms
+      timeout: 200ms
+  cache:
+    # redis (default) | none (no caching, used to measure the cache's effect)
+    type: ${CACHE_TYPE:redis}
+    redis:
+      time-to-live: 10m
+      # Exposes cache_gets_total{result="hit|miss"} on /metrics
+      enable-statistics: true
 
 beatbound:
   storage:
@@ -35,6 +53,11 @@ management:
         include: health,prometheus
       path-mapping:
         prometheus: metrics
+  health:
+    redis:
+      # Redis is only a cache: when it's down, requests fall back to Postgres (CacheConfig), so it
+      # must not turn /health DOWN, or a load balancer would pull a working server out of rotation
+      enabled: false
   metrics:
     distribution:
       # Same histogram buckets as the Node app's prom-client config

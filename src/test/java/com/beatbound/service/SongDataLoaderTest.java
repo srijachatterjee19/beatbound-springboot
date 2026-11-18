@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
 
+import com.beatbound.dto.SongDto;
 import com.beatbound.model.Song;
 import com.beatbound.repository.SongRepository;
 
@@ -43,7 +44,7 @@ class SongDataLoaderTest {
 
     @Test
     void keepsCatalogueOrder() {
-        assertThat(songService.getAllSongs()).extracting(Song::getId)
+        assertThat(songService.getSongs(0, 100).items()).extracting(SongDto::id)
                 .startsWith("1", "2", "3")
                 .endsWith("19", "20");
     }

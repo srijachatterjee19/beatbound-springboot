@@ -76,6 +76,16 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Redis cache for song metadata, list pages and search results (@Cacheable) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-cache</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+
         <!-- In-memory cache for presigned URLs -->
         <dependency>
             <groupId>com.github.ben-manes.caffeine</groupId>

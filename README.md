@@ -5,12 +5,14 @@ either from local disk (HTTP Range) or via presigned S3 URLs.
 
 ## Run
 
-Song metadata lives in PostgreSQL. Start it first:
+Song metadata lives in PostgreSQL, with Redis as a cache in front of it. Start both first:
 
 ```bash
-docker compose up -d                    # Postgres on localhost:5432 (db/user/password: beatbound)
+docker compose up -d                    # Postgres on :5432 (db/user/password: beatbound), Redis on :6379
 DB_PORT=55432 docker compose up -d      # ...or another host port if 5432 is taken (then set DB_URL to match)
 ```
+
+Redis is optional: if it's down, requests are served from Postgres (a warning is logged per request).
 
 On startup Flyway creates the tables (`src/main/resources/db/migration`), and if the `songs` table is
 empty, `SongDataLoader` seeds it from `src/main/resources/data/songs.json`. Restarts don't re-seed.
@@ -24,7 +26,19 @@ USE_LOCAL=true ./mvnw spring-boot:run
 S3_BUCKET=my-bucket AWS_REGION=ap-south-1 ./mvnw spring-boot:run
 ```
 
-Tests: `./mvnw verify` (uses in-memory H2, no Postgres needed).
+Tests: `./mvnw verify` (uses in-memory H2 and an in-memory cache, no Postgres or Redis needed).
+
+### Testing at scale (1M songs)
+
+```bash
+# after the app has started once (tables exist), add ~1M synthetic songs (~3 min)
+docker compose exec -T postgres psql -U beatbound -v n=1000000 < scripts/seed-bulk.sql
+docker compose exec redis redis-cli FLUSHALL           # drop cached pages from before the seed
+
+# load test: MODE=search | song | pages; CACHE_TYPE=none on the server to compare without Redis
+MODE=search VUS=20 DUR=20s k6 run scripts/k6-catalog.js
+```
+
 Docker: `docker build -t beatbound . && docker run -p 5001:5001 -e USE_LOCAL=true -e DB_URL=jdbc:postgresql://host.docker.internal:5432/beatbound beatbound`
 
 ## Endpoints
@@ -32,7 +46,8 @@ Docker: `docker build -t beatbound . && docker run -p 5001:5001 -e USE_LOCAL=tru
 | Method | Path | Description |
 |---|---|---|
 | GET | `/` | `API is working ✅` |
-| GET | `/api/music/songs` | `{ success, count, data }` |
+| GET | `/api/music/songs?page=0&size=20` | One page in catalogue order: `{ success, count, data, page, size, hasNext }`. `size` 1-100 |
+| GET | `/api/music/songs/search?q=dream&page=0&size=20` | Title/artist/album contains `q` (case-insensitive, 3-100 chars), same shape |
 | GET | `/api/music/songs/{id}` | `{ success, data }` or 404 |
 | GET | `/api/music/stream/{id}` | Local: MP3 bytes (200 / 206 with Range / 416). S3: `{ url }` |
 | GET | `/metrics` | Prometheus metrics |
@@ -50,11 +65,15 @@ Docker: `docker build -t beatbound . && docker run -p 5001:5001 -e USE_LOCAL=tru
 | `AWS_REGION` | `us-east-1` | S3 region |
 | `DB_URL` | `jdbc:postgresql://localhost:5432/beatbound` | JDBC URL |
 | `DB_USER` / `DB_PASSWORD` | `beatbound` / `beatbound` | DB credentials |
+| `REDIS_HOST` / `REDIS_PORT` | `localhost` / `6379` | Redis cache |
+| `CACHE_TYPE` | `redis` | `none` turns caching off |
 
 ## Database schema
 
-PostgreSQL, managed by Flyway migrations in `src/main/resources/db/migration`
-(`V1__create_songs.sql`, `V2__flatten_license.sql`).
+PostgreSQL, managed by Flyway migrations in `src/main/resources/db/migration`:
+
+- `common/` (every database): `V1__create_songs.sql`, `V2__flatten_license.sql`, `V3__index_sort_order.sql`
+- `postgresql/` (Postgres only, skipped by the H2 tests): `V4__search_trigram_indexes.sql` (`pg_trgm` GIN indexes on title, artist, album)
 
 ```
 ┌──────────────────────────────┐          ┌──────────────────────────────┐
@@ -80,6 +99,8 @@ NN = NOT NULL
 | Constraint | Table | Enforces |
 |---|---|---|
 | `songs_pkey` | songs | `id` is unique |
+| `idx_songs_sort_order` | songs | index: fast `ORDER BY sort_order LIMIT n` for paging |
+| `idx_songs_{title,artist,album}_trgm` | songs | GIN trigram indexes: fast `ILIKE '%term%'` search |
 | `song_tags_pkey` | song_tags | `(song_id, tag_order)` is unique: one tag per position per song |
 | `song_tags_song_id_fkey` | song_tags | every tag belongs to an existing song; deleting a song deletes its tags |
 
@@ -95,10 +116,11 @@ com.beatbound
 ├── service/                  SongService, SongDataLoader (seeds DB from songs.json),
 │                             StreamingStrategy + Local / S3 implementations
 ├── repository/               SongRepository (Spring Data JPA)
-├── model/                    Song entity (also the JSON shape)
-├── dto/                      ApiResponse envelope { success, count, data, error }
-├── exception/                SongNotFoundException, GlobalExceptionHandler
-└── config/                   properties, CORS, request logging, S3 client
+├── model/                    Song entity
+├── dto/                      ApiResponse envelope, SongDto (JSON shape + cached value), SongPage
+├── exception/                SongNotFoundException, InvalidRequestException, GlobalExceptionHandler
+└── config/                   properties, CORS, request logging, S3 client, Redis cache
+scripts/                      seed-bulk.sql (1M synthetic songs), k6-catalog.js (load test)
 ```
 
 Request flow: `controller → service → repository → database`. Tests mirror the same packages.
