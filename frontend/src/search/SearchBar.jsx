@@ -1,8 +1,11 @@
-import React, { useState, useEffect,memo } from 'react';
+import React, { useState, useEffect, memo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { updateSearch, setPage, setData,resetSearch } from './searchSlice';
+import { fetchSongs, songsUrl, MIN_QUERY_LENGTH } from './searchSlice';
 import { setTrack,togglePlay } from '../music-player/playerSlice';
-import { fuzzyMatch } from '../utils/fuzzySearch';
+import Highlight from '../utils/Highlight';
+import { containsTerm } from '../utils/containsTerm';
+
+const SUGGESTION_COUNT = 4;
 
 
 const SearchCard = memo(({ item, isPlaying, isCurrent }) => {
@@ -29,7 +32,7 @@ const SearchCard = memo(({ item, isPlaying, isCurrent }) => {
 
   return (
     <div className={`card card-animate ${!isPlayable ? 'disabled' : ''}  `} onClick={handleCardClick}>
-      
+
       <div className="album-placeholder">
 
         {isPlayable && (
@@ -70,73 +73,65 @@ const SearchBar = () => {
   const [isFocused, setIsFocused] = useState(false);
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [activeSearchTerm, setActiveSearchTerm] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  // Top hits shown under the input while typing: { term, items, hasMore }
+  const [suggestions, setSuggestions] = useState({ term: '', items: [], hasMore: false });
 
-  const handleLogoClick = () => {
-    dispatch(resetSearch());
-  };
-
-  const { data = [], results = [], currentPage = 1, itemsPerPage = 12 } =
-  useSelector((state) => state.search);
-  
+  const { term, page, results, hasNext, status, error } = useSelector((state) => state.search);
   const { currentTrack, isPlaying } = useSelector(state => state.player);
+  const isLoading = status === 'loading';
 
+  // First page of the catalogue on load
   useEffect(() => {
-    const fetchSongs = async () => {
-      try {
-        const res = await fetch('api/music/songs');
-        const json = await res.json();
-
-        dispatch(setData(json.data)); 
-      } catch (err) {
-        console.error('Error fetching songs:', err);
-      }
-    };
-
-    fetchSongs();
+    dispatch(fetchSongs({ term: '', page: 0 }));
   }, [dispatch]);
 
   useEffect(() => {
     const handler = setTimeout(() => {
-      setDebouncedQuery(query);
-    }, 100);
+      setDebouncedQuery(query.trim());
+    }, 250);
     return () => clearTimeout(handler);
   }, [query]);
 
-  const allMatches = debouncedQuery.length > 0 
-  ? data.filter(item => {
-      const q = debouncedQuery.toLowerCase();
+  // Ask the backend for the top few matches as the user types
+  useEffect(() => {
+    if (debouncedQuery.length < MIN_QUERY_LENGTH) return;
 
-      return (
-        fuzzyMatch(item.title?.toLowerCase() || "", q) ||
-        fuzzyMatch(item.artist?.toLowerCase() || "", q) ||
-        fuzzyMatch(item.album?.toLowerCase() || "", q) ||
-        fuzzyMatch(item.genre?.toLowerCase() || "", q) ||
-        item.tags?.some(tag => fuzzyMatch(tag.toLowerCase(), q))
-      );
-    })
-  : [];
+    const controller = new AbortController();
+    fetch(songsUrl(debouncedQuery, 0, SUGGESTION_COUNT), { signal: controller.signal })
+      .then((res) => res.json())
+      .then((json) => {
+        if (json.success) {
+          setSuggestions({ term: debouncedQuery, items: json.data, hasMore: json.hasNext });
+        }
+      })
+      .catch((err) => {
+        if (err.name !== 'AbortError') console.error('Error fetching suggestions:', err);
+      });
+    // A newer keystroke cancels the request still in flight
+    return () => controller.abort();
+  }, [debouncedQuery]);
 
-  const topFourHits = allMatches.slice(0, 4);
+  const queryIsLongEnough = query.trim().length >= MIN_QUERY_LENGTH;
+  // Only show suggestions that belong to what's in the box right now
+  const currentSuggestions =
+    suggestions.term === debouncedQuery && debouncedQuery === query.trim() ? suggestions : null;
 
   const handleFinalSearch = (searchTerm) => {
     const cleanTerm = searchTerm.trim();
-    if (!cleanTerm) return;
-
-    setIsLoading(true);
-
-    setTimeout(() => {
-      dispatch(updateSearch(searchTerm)); 
-      setActiveSearchTerm(searchTerm);
-      setIsLoading(false);
-    }, 500);
+    if (cleanTerm.length < MIN_QUERY_LENGTH) return;
+    setIsFocused(false);
+    dispatch(fetchSongs({ term: cleanTerm, page: 0 }));
   };
 
-  const indexOfLastItem = currentPage * itemsPerPage;
-  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentItems = results.slice(indexOfFirstItem, indexOfLastItem);
-  const totalPages = Math.ceil(results.length / itemsPerPage);
+  const handleClearSearch = () => {
+    setQuery('');
+    dispatch(fetchSongs({ term: '', page: 0 }));
+  };
+
+  const goToPage = (newPage) => {
+    dispatch(fetchSongs({ term, page: newPage }));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   return (
     <div className="container">
@@ -159,7 +154,7 @@ const SearchBar = () => {
           onKeyDown={(e) => e.key === 'Enter' && handleFinalSearch(query)}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <button 
+        <button
           className="search-submit-btn"
           onClick={() => handleFinalSearch(query)}
           aria-label="Submit search"
@@ -170,33 +165,44 @@ const SearchBar = () => {
           </svg>
         </button>
 
-        {/* Search Container: Shows Top 4 hits as the user types */}
-        {isFocused && query.length > 0 && (
+        {/* Search Container: shows the top hits from the backend as the user types */}
+        {isFocused && query.trim().length > 0 && (
           <div className="search-suggestions-container" >
-            {allMatches.length > 0 ? (
+            {!queryIsLongEnough ? (
+              <p className="no-results">Type at least {MIN_QUERY_LENGTH} characters</p>
+            ) : !currentSuggestions ? (
+              <p className="no-results">Searching...</p>
+            ) : currentSuggestions.items.length > 0 ? (
               <>
                 <div className="mini-results-grid">
-                  {topFourHits.map((hit) => (
-                    <div 
-                      key={hit.id} 
-                      className="mini-result-item" 
-                      onMouseDown={() => {
-                        // setQuery(hit.title);
-                        handleFinalSearch(hit.title);
-                        setIsFocused(false);
-                      }}
+                  {currentSuggestions.items.map((hit) => (
+                    <div
+                      key={hit.id}
+                      className="mini-result-item"
+                      // Search for what was typed, not the hit's title: the search bar keeps the
+                      // user's term and the results page shows every match for it
+                      onMouseDown={() => handleFinalSearch(query)}
                     >
                       <div className="mini-art">♪</div>
                       <div className="mini-text">
-                        <span className="mini-title">{hit.title}</span>
-                        <span className="mini-subtitle">{hit.artist}</span>
+                        <span className="mini-title"><Highlight text={hit.title} term={currentSuggestions.term} /></span>
+                        <span className="mini-subtitle">
+                          {/* Show the album when the match is there, since the dropdown otherwise only has title and artist */}
+                          {containsTerm(hit.album, currentSuggestions.term) &&
+                           !containsTerm(hit.title, currentSuggestions.term) &&
+                           !containsTerm(hit.artist, currentSuggestions.term) ? (
+                            <>{hit.artist} · <Highlight text={hit.album} term={currentSuggestions.term} /></>
+                          ) : (
+                            <Highlight text={hit.artist} term={currentSuggestions.term} />
+                          )}
+                        </span>
                       </div>
                     </div>
                   ))}
                 </div>
 
-                <button 
-                  className="see-all-results" 
+                <button
+                  className="see-all-results"
                   onMouseDown={() => handleFinalSearch(query)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
@@ -204,7 +210,7 @@ const SearchBar = () => {
                     }
                   }}
                 >
-                  See all {allMatches.length} results
+                  {currentSuggestions.hasMore ? 'See all results' : 'Show these results'}
                 </button>
               </>
             ) : (
@@ -213,19 +219,14 @@ const SearchBar = () => {
           </div>
         )}
       </div>
-  
+
       <div className="results-status">
-        {/* Show "Results for..." only if not loading and we have a search term */}
-        {activeSearchTerm && !isLoading ? (
-          <h2 className="results-title">
-            Showing {results.length} results for "{query}"
-          </h2>
-        ) : !activeSearchTerm && !isLoading ? (
-          /* Show "All Albums" only when there is no active search and not loading */
-          <h2 className="results-title">All Albums</h2>
+        {isLoading ? (
+          <h2 className="results-title">&nbsp;</h2>
+        ) : term ? (
+          <h2 className="results-title">Results for "{term}"</h2>
         ) : (
-          /* While loading, we can leave this empty or show a "Searching..." subtitle */
-          <h2 className="results-title">&nbsp;</h2> 
+          <h2 className="results-title">All Albums</h2>
         )}
       </div>
 
@@ -235,10 +236,15 @@ const SearchBar = () => {
             <div className="spinner"></div>
             <p className="loading-text">Finding your rhythm...</p>
           </div>
+        ) : status === 'failed' ? (
+          <div className="no-results-state">
+            <p>Couldn't load songs: {error}</p>
+            <button onClick={() => goToPage(page)}>Try again</button>
+          </div>
         ) : (
           <div className="results-grid">
-            {currentItems.length > 0 ? (
-              currentItems.map((item, index) => (
+            {results.length > 0 ? (
+              results.map((item) => (
               <SearchCard
                   key={item.id}
                   item={item}
@@ -246,38 +252,43 @@ const SearchBar = () => {
                   isCurrent={currentTrack?.id === item.id}
                 />
               ))
+            ) : term ? (
+              <div className="no-results-state">
+                <p>No albums found for "{term}"</p>
+                <button onClick={handleClearSearch}>Clear Search</button>
+              </div>
             ) : (
               <div className="no-results-state">
-                <p>No albums found for "{activeSearchTerm}"</p>
-                <button onClick={handleLogoClick}>Clear Search</button>
+                <p>No songs yet</p>
               </div>
             )}
           </div>
         )}
       </div>
 
-      {totalPages > 1 && (
-        <div className="pagination"> 
-          <button 
-            className="pagination-btn" 
-            disabled={currentPage === 1} 
-            onClick={() => dispatch(setPage(currentPage - 1))}
+      {(page > 0 || hasNext) && (
+        <div className="pagination">
+          <button
+            className="pagination-btn"
+            disabled={page === 0 || isLoading}
+            onClick={() => goToPage(page - 1)}
           >
             ← Prev
           </button>
-          
+
+          {/* The backend has no total count, so there's no "of N" */}
           <span className="page-info">
-            {currentPage} / {totalPages}
+            Page {page + 1}
           </span>
-          
-          <button 
-            className="pagination-btn" 
-            disabled={currentPage === totalPages} 
-            onClick={() => dispatch(setPage(currentPage + 1))}
+
+          <button
+            className="pagination-btn"
+            disabled={!hasNext || isLoading}
+            onClick={() => goToPage(page + 1)}
           >
             Next →
           </button>
-        </div> 
+        </div>
       )}
     </div>
   );

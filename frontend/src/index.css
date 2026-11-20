@@ -821,3 +821,10 @@ main, .results-grid {
     order: 2; /* Ensures it stays on the far right */
   }
 }
+/* Search term highlighted in the suggestions dropdown */
+mark.match {
+  background: rgba(29, 185, 84, 0.2);
+  color: #1ed760;
+  border-radius: 2px;
+  padding: 0 1px;
+}
