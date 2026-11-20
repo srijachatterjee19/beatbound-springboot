@@ -76,7 +76,8 @@ const SearchBar = () => {
   // Top hits shown under the input while typing: { term, items, hasMore }
   const [suggestions, setSuggestions] = useState({ term: '', items: [], hasMore: false });
 
-  const { term, page, results, hasNext, status, error } = useSelector((state) => state.search);
+  const { term, page, cursors, results, hasNext, nextCursor, status, error } =
+    useSelector((state) => state.search);
   const { currentTrack, isPlaying } = useSelector(state => state.player);
   const isLoading = status === 'loading';
 
@@ -97,7 +98,7 @@ const SearchBar = () => {
     if (debouncedQuery.length < MIN_QUERY_LENGTH) return;
 
     const controller = new AbortController();
-    fetch(songsUrl(debouncedQuery, 0, SUGGESTION_COUNT), { signal: controller.signal })
+    fetch(songsUrl(debouncedQuery, null, SUGGESTION_COUNT), { signal: controller.signal })
       .then((res) => res.json())
       .then((json) => {
         if (json.success) {
@@ -128,8 +129,10 @@ const SearchBar = () => {
     dispatch(fetchSongs({ term: '', page: 0 }));
   };
 
+  // Next follows the cursor the backend just returned; Prev and Retry reuse a remembered one
   const goToPage = (newPage) => {
-    dispatch(fetchSongs({ term, page: newPage }));
+    const cursor = newPage === page + 1 ? nextCursor : cursors[newPage] ?? null;
+    dispatch(fetchSongs({ term, page: newPage, cursor }));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 

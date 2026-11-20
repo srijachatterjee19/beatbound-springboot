@@ -1,15 +1,24 @@
 package com.beatbound.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import com.jayway.jsonpath.JsonPath;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -139,5 +148,79 @@ class SongControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("q must be 3-100 characters"));
         mvc.perform(get("/api/music/songs/search")).andExpect(status().isBadRequest());
+    }
+
+    // --- keyset (cursor) pagination ---
+
+    /** Follows nextCursor from the first page until there is none; returns every id seen, in order. */
+    private List<String> walkWithCursor(String path, String q, int size) throws Exception {
+        List<String> ids = new ArrayList<>();
+        String cursor = null;
+        do {
+            MockHttpServletRequestBuilder request = get(path).param("size", String.valueOf(size));
+            if (q != null) request.param("q", q);
+            if (cursor != null) request.param("cursor", cursor);
+            String json = mvc.perform(request)
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            ids.addAll(JsonPath.read(json, "$.data[*].id"));
+            boolean hasNext = JsonPath.read(json, "$.hasNext");
+            cursor = hasNext ? JsonPath.read(json, "$.nextCursor") : null;
+        } while (cursor != null);
+        return ids;
+    }
+
+    @Test
+    void cursorWalksWholeCatalogueInOrder() throws Exception {
+        List<String> expected = IntStream.rangeClosed(1, 120).mapToObj(String::valueOf).toList();
+        // 120 songs in pages of 7: the last page is partial (1 song), nothing skipped or repeated
+        assertThat(walkWithCursor("/api/music/songs", null, 7)).isEqualTo(expected);
+    }
+
+    @Test
+    void cursorPageMatchesOffsetPage() throws Exception {
+        String first = mvc.perform(get("/api/music/songs").param("size", "5"))
+                .andReturn().getResponse().getContentAsString();
+        String cursor = JsonPath.read(first, "$.nextCursor");
+
+        mvc.perform(get("/api/music/songs").param("cursor", cursor).param("size", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.count").value(5))
+                .andExpect(jsonPath("$.data[0].id").value("6"))
+                .andExpect(jsonPath("$.data[4].id").value("10"))
+                .andExpect(jsonPath("$.page").doesNotExist())
+                .andExpect(jsonPath("$.hasNext").value(true))
+                .andExpect(jsonPath("$.nextCursor").isString());
+    }
+
+    @Test
+    void lastPageHasNoCursor() throws Exception {
+        mvc.perform(get("/api/music/songs").param("page", "23").param("size", "5"))
+                .andExpect(jsonPath("$.hasNext").value(false))
+                .andExpect(jsonPath("$.nextCursor").doesNotExist());
+    }
+
+    @Test
+    void searchPagesWithCursor() throws Exception {
+        List<String> byCursor = walkWithCursor("/api/music/songs/search", "bensound", 4);
+        // Same songs, in the same order, as one big offset page
+        String all = mvc.perform(get("/api/music/songs/search").param("q", "bensound").param("size", "100"))
+                .andReturn().getResponse().getContentAsString();
+        List<String> expected = JsonPath.read(all, "$.data[*].id");
+        assertThat(expected).hasSizeGreaterThan(4);
+        assertThat(byCursor).isEqualTo(expected);
+    }
+
+    @Test
+    void rejectsBadCursor() throws Exception {
+        mvc.perform(get("/api/music/songs").param("cursor", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("invalid cursor"));
+        mvc.perform(get("/api/music/songs").param("cursor", "-1")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/music/songs/search").param("q", "dream").param("cursor", "x"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/music/songs").param("cursor", "4").param("page", "1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("use either page or cursor, not both"));
     }
 }

@@ -6,6 +6,10 @@
 //              20% use one of ~9,000 rare artist names (the long tail, mostly cache misses).
 // MODE=song:   GET /songs/{id} over a hot set of 2,000 songs.
 // MODE=pages:  the first 50 pages of the catalogue.
+// MODE=deep:   random pages anywhere in the catalogue with ?page= (OFFSET: slower the deeper it is).
+// MODE=cursor: random positions anywhere in the catalogue with ?cursor= (keyset: same cost on any page).
+//              deep and cursor read the same spread of rows, mostly cache misses, so they compare
+//              the database cost of OFFSET vs keyset directly. CATALOGUE (default 1,000,000) sets the range.
 import http from 'k6/http';
 import { check } from 'k6';
 
@@ -28,7 +32,11 @@ const POPULAR = [...WORDS, ...PAIRS, ...ARTISTS];
 const NOUNS = ['wolves', 'kings', 'riders', 'sisters', 'machines', 'foxes', 'pilots', 'saints', 'tigers',
   'owls', 'dreamers', 'strangers', 'satellites', 'lovers', 'giants', 'monks', 'sailors', 'ravens'];
 
+const CATALOGUE = Number(__ENV.CATALOGUE || 1000000);
+const PAGE_SIZE = 20;
+
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const randomInt = (max) => Math.floor(Math.random() * max);
 
 export default function () {
   let url;
@@ -39,6 +47,11 @@ export default function () {
     url = `${BASE}/search?q=${encodeURIComponent(q)}`;
   } else if (MODE === 'song') {
     url = `${BASE}/gen-${1 + Math.floor(Math.random() * 2000)}`;
+  } else if (MODE === 'deep') {
+    url = `${BASE}?page=${randomInt(CATALOGUE / PAGE_SIZE)}&size=${PAGE_SIZE}`;
+  } else if (MODE === 'cursor') {
+    // A cursor is a sort_order; the API returns these as nextCursor, here we pick them directly
+    url = `${BASE}?cursor=${randomInt(CATALOGUE)}&size=${PAGE_SIZE}`;
   } else {
     url = `${BASE}?page=${Math.floor(Math.random() * 50)}`;
   }

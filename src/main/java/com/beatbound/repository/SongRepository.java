@@ -39,4 +39,26 @@ public interface SongRepository extends JpaRepository<Song, String> {
                or s.album ilike :pattern escape '\\'
             """)
     Slice<Song> search(@Param("pattern") String pattern, Pageable pageable);
+
+    /*
+     * Keyset (cursor) pagination: start right after the last song of the previous page instead of
+     * skipping OFFSET rows. The unique index on sort_order (V5) finds the start in one lookup, so
+     * every page costs the same, however deep. The Pageable only supplies the limit (page 0, size n,
+     * unsorted); the order is fixed in the query because the cursor only makes sense for it.
+     */
+
+    /** The catalogue page that starts after the song with sort_order {@code after}. */
+    @Query("select s from Song s where s.sortOrder > :after order by s.sortOrder")
+    Slice<Song> findPageAfter(@Param("after") int after, Pageable pageable);
+
+    /** Like {@link #search}, but starting after the song with sort_order {@code after}. */
+    @Query("""
+            select s from Song s
+            where s.sortOrder > :after
+              and (s.title ilike :pattern escape '\\'
+                   or s.artist ilike :pattern escape '\\'
+                   or s.album ilike :pattern escape '\\')
+            order by s.sortOrder
+            """)
+    Slice<Song> searchAfter(@Param("pattern") String pattern, @Param("after") int after, Pageable pageable);
 }

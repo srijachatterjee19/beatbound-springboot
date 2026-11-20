@@ -1,5 +1,7 @@
 package com.beatbound.service;
 
+import java.util.List;
+
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -9,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.beatbound.config.CacheConfig;
+import com.beatbound.dto.PageCursor;
 import com.beatbound.dto.SongDto;
 import com.beatbound.dto.SongPage;
 import com.beatbound.exception.SongNotFoundException;
@@ -38,7 +41,14 @@ public class SongService {
     /** One page of the catalogue, in catalogue order. */
     @Cacheable(cacheNames = CacheConfig.SONG_PAGES, key = "#page + ':' + #size")
     public SongPage getSongs(int page, int size) {
-        return toPage(repository.findAllBy(PageRequest.of(page, size, CATALOGUE_ORDER)));
+        Slice<Song> slice = repository.findAllBy(PageRequest.of(page, size, CATALOGUE_ORDER));
+        return toPage(slice, slice.getNumber());
+    }
+
+    /** The catalogue page after {@code cursor} (keyset pagination: same cost on any page). */
+    @Cacheable(cacheNames = CacheConfig.SONG_PAGES, key = "'after:' + #cursor + ':' + #size")
+    public SongPage getSongsAfter(int cursor, int size) {
+        return toPage(repository.findPageAfter(cursor, PageRequest.ofSize(size)), null);
     }
 
     /**
@@ -56,7 +66,14 @@ public class SongService {
     @Cacheable(cacheNames = CacheConfig.SONG_SEARCH, key = "#query + ':' + #page + ':' + #size")
     public SongPage search(String query, int page, int size) {
         Pageable pageable = PageRequest.of(page, size, CATALOGUE_ORDER);
-        return toPage(repository.search(likePattern(query), pageable));
+        Slice<Song> slice = repository.search(likePattern(query), pageable);
+        return toPage(slice, slice.getNumber());
+    }
+
+    /** Search results after {@code cursor} (keyset pagination). */
+    @Cacheable(cacheNames = CacheConfig.SONG_SEARCH, key = "#query + ':after:' + #cursor + ':' + #size")
+    public SongPage searchAfter(String query, int cursor, int size) {
+        return toPage(repository.searchAfter(likePattern(query), cursor, PageRequest.ofSize(size)), null);
     }
 
     /**
@@ -68,11 +85,20 @@ public class SongService {
         return "%" + escaped + "%";
     }
 
-    private static SongPage toPage(Slice<Song> slice) {
+    /**
+     * Every page, offset or keyset, gets a nextCursor (the last song's sort_order), so a client can
+     * start with ?page=0 or no parameters and continue with ?cursor= from there.
+     */
+    private static SongPage toPage(Slice<Song> slice, Integer page) {
+        List<Song> songs = slice.getContent();
+        String nextCursor = slice.hasNext()
+                ? PageCursor.encode(songs.get(songs.size() - 1).getSortOrder())
+                : null;
         return new SongPage(
-                slice.getContent().stream().map(SongDto::from).toList(),
-                slice.getNumber(),
+                songs.stream().map(SongDto::from).toList(),
+                page,
                 slice.getSize(),
-                slice.hasNext());
+                slice.hasNext(),
+                nextCursor);
     }
 }
