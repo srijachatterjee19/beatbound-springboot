@@ -65,7 +65,8 @@ class SongControllerTest {
         mvc.perform(get("/api/music/songs"))
                 .andExpect(jsonPath("$.page").value(0))
                 .andExpect(jsonPath("$.size").value(20))
-                .andExpect(jsonPath("$.hasNext").value(false));
+                .andExpect(jsonPath("$.count").value(20))
+                .andExpect(jsonPath("$.hasNext").value(true));
     }
 
     @Test
@@ -81,9 +82,10 @@ class SongControllerTest {
 
     @Test
     void lastPageHasNoNext() throws Exception {
-        mvc.perform(get("/api/music/songs").param("page", "3").param("size", "5"))
+        // songs.json has 120 songs: page 23 of 5 is ids 116-120
+        mvc.perform(get("/api/music/songs").param("page", "23").param("size", "5"))
                 .andExpect(jsonPath("$.count").value(5))
-                .andExpect(jsonPath("$.data[4].id").value("20"))
+                .andExpect(jsonPath("$.data[4].id").value("120"))
                 .andExpect(jsonPath("$.hasNext").value(false));
     }
 
@@ -100,10 +102,10 @@ class SongControllerTest {
 
     @Test
     void searchMatchesPartOfTitleIgnoringCase() throws Exception {
-        mvc.perform(get("/api/music/songs/search").param("q", "DREAM"))
+        mvc.perform(get("/api/music/songs/search").param("q", "FLUSH"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.count").value(1))
-                .andExpect(jsonPath("$.data[0].title").value("Dreamy 4"));
+                .andExpect(jsonPath("$.data[0].title").value("Flushed"));
     }
 
     @Test
