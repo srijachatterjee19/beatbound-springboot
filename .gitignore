@@ -1,5 +1,7 @@
 target/
 !.mvn/wrapper/maven-wrapper.jar
+details.md
+pagination.md
 
 ### IntelliJ IDEA ###
 .idea

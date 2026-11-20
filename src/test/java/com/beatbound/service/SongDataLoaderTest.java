@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
 
+import com.beatbound.dto.SongDto;
 import com.beatbound.model.Song;
 import com.beatbound.repository.SongRepository;
 
@@ -21,13 +22,13 @@ class SongDataLoaderTest {
 
     @Test
     void seedsAllSongsFromJson() {
-        assertThat(repository.count()).isEqualTo(20);
+        assertThat(repository.count()).isEqualTo(120);
     }
 
     @Test
     void runningAgainDoesNotDuplicate() throws Exception {
         loader.run(new DefaultApplicationArguments());
-        assertThat(repository.count()).isEqualTo(20);
+        assertThat(repository.count()).isEqualTo(120);
     }
 
     @Test
@@ -43,8 +44,11 @@ class SongDataLoaderTest {
 
     @Test
     void keepsCatalogueOrder() {
-        assertThat(songService.getAllSongs()).extracting(Song::getId)
+        assertThat(songService.getSongs(0, 100).items()).extracting(SongDto::id)
                 .startsWith("1", "2", "3")
-                .endsWith("19", "20");
+                .endsWith("99", "100");
+        assertThat(songService.getSongs(1, 100).items()).extracting(SongDto::id)
+                .startsWith("101")
+                .endsWith("119", "120");
     }
 }

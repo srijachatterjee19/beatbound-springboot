@@ -6,6 +6,8 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import org.hibernate.annotations.BatchSize;
+
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -22,8 +24,8 @@ import lombok.Setter;
 /**
  * A song. The same object is:
  * - read from songs.json by Jackson (SongDataLoader),
- * - saved to / loaded from the songs table by JPA,
- * - written back out as JSON by the API.
+ * - saved to / loaded from the songs table by JPA.
+ * The API doesn't return it directly: SongService copies it into a SongDto (see there for why).
  *
  * JPA needs a class (not a record): it creates an empty object and fills in the fields.
  * Jackson fills the private fields too, because each has a public getter.
@@ -61,7 +63,14 @@ public class Song {
     /** License type, e.g. "CC BY-NC". */
     private String license;
 
+    /*
+     * Paged queries can't fetch tags with a join: LIMIT would then count song+tag rows, so
+     * Hibernate would load every match and page in memory. Instead songs are fetched alone, and
+     * @BatchSize loads the tags of up to 100 of them in one "WHERE song_id IN (...)" query:
+     * a 20-song page costs 2 queries, not 1 + 20.
+     */
     @ElementCollection
+    @BatchSize(size = 100)
     @CollectionTable(name = "song_tags", joinColumns = @JoinColumn(name = "song_id"))
     @OrderColumn(name = "tag_order")
     @Column(name = "tag")
