@@ -1,0 +1,823 @@
+/* 1. Global Resets */
+* {
+  box-sizing: border-box; /* Crucial for width alignment */
+}
+
+:root {
+  font-family: 'Inter', system-ui, Avenir, Helvetica, Arial, sans-serif;
+  background-color: #121212;
+  color: #ffffff;
+
+  --player-height: 180px;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+h1, h2, h3, p, span {
+  user-select: none;
+}
+
+.player-pill, 
+.slider-container, 
+.slider-track, 
+.slider-thumb {
+  /* Stops the I-beam from appearing */
+  user-select: none;
+  -webkit-user-select: none;
+  
+  /* Forces the pointer hand */
+  cursor: pointer !important;
+}
+
+/* 2. Layout Container */
+.container {
+  /* width: 100%; */
+  /* max-width: 1000px;   */
+  padding: 40px 20px; 
+  max-width: 1200px;
+  margin: 0 auto;
+  padding-bottom: 200px !important; 
+  display: flex;
+  display: block; 
+  min-height: 100vh;
+}
+
+/* 3. Header & Search Bar */
+.app-header {
+  margin-bottom: 40px;
+  text-align: left;
+}
+
+.title {
+  cursor: pointer;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  user-select: none; /* Prevents highlighting the text on double-click */
+  font-size: 3.5rem;
+  font-weight: 900;
+  margin: 0;
+  letter-spacing: -2px;
+  color: #ffffff;
+  text-shadow: 0 4px 10px rgba(0,0,0,0.3);
+}
+
+.subtitle {
+  font-size: 1.1rem;
+  color: #1db954; 
+  margin-top: 4px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  opacity: 0.9;
+}
+
+.search-wrapper {
+  position: relative;
+  z-index: 100;        /* Gives the whole search area priority */
+  display: block !important; /* Force visibility for testing */
+  width: 100%;
+  text-align: left; /* Aligns search bar to the left with the title */
+  max-width: 100%; 
+  margin: 0 auto;
+  /* margin: 0 0 40px 0;  */
+}
+
+.search-dropdown {
+  position: absolute;
+  top: 100%; /* Sits exactly under the input */
+  z-index: 9999;     
+  left: 0;
+  width: 100%;
+  background-color: #282828;
+  border: 1px solid #3e3e3e;
+  border-top: none;
+  border-radius: 0 0 8px 8px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  z-index: 1000; /* Floats over the grid */
+  box-shadow: 0 8px 16px rgba(0,0,0,0.4);
+}
+
+
+.dropdown-item {
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  gap: 12px;
+  cursor: pointer;
+  border-bottom: 1px solid #333;
+}
+
+.dropdown-item:hover {
+  background-color: #333;
+}
+
+.dropdown-item:last-child {
+  border-bottom: none;
+  border-radius: 0 0 8px 8px;
+}
+
+.item-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.item-album {
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.item-artist {
+  color: #b3b3b3;
+  font-size: 0.75rem;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  background-color: #1db954; /* Spotify Green */
+  border-radius: 50%;
+}
+
+.search-suggestions-container {
+  position: absolute;
+  width: 100%;
+  background: #222;
+  border-radius: 8px;
+  padding: 10px;
+  z-index: 1000;
+  overflow: hidden; /* Keeps the hover effects inside the rounded corners */
+}
+
+.mini-result-item {
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+  border-bottom: 1px solid #282828;
+}
+
+.mini-result-item:last-child {
+  border-bottom: none;
+}
+
+.mini-result-item:hover {
+  background: #282828; /* Highlights the row on hover */
+}
+/* Icon Spacing */
+.mini-art {
+  font-size: 1.2rem;
+  margin-right: 15px;
+  color: #1db954; /* Spotify Green for the icon */
+}
+
+/* Text Stack */
+.mini-text {
+  display: flex;
+  flex-direction: column; /* Puts Artist under Album */
+  gap: 2px;
+}
+
+.mini-title {
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.mini-subtitle {
+  color: #b3b3b3; /* Lighter color for artist name */
+  font-size: 0.85rem;
+}
+
+/* "See All" Button Styling */
+.see-all-results {
+  width: 100%;
+  padding: 14px;
+  background: transparent;
+  border: none;
+  border-top: 1px solid #333;
+  color: #1db954;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.see-all-results:hover {
+  background: rgba(29, 185, 84, 0.1);
+  text-decoration: underline;
+}
+
+.search-input {
+  /* Hides the blinking cursor line */
+  caret-color: transparent;
+  /* Standard UI polish */
+  outline: none;
+  user-select: text;
+
+  width: 100%;
+  max-width: 100%;
+  text-align: left;
+  padding: 14px 50px 14px 20px; 
+  /* padding: 12px 20px; */
+  border-radius: 8px;
+  border: 1px solid #333;
+  background: #1a1a1a;
+  color: white;
+  outline: none;
+  transition: border-color 0.2s;
+  box-sizing: border-box;
+  /* prevent the cursor from 'leaking' out */
+  overflow: hidden;
+}
+
+.search-input:focus {
+  border-color: #1db954; 
+}
+
+.search-submit-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  color: #b3b3b3;
+  padding: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s ease, transform 0.2s ease;
+}
+
+.search-submit-btn:hover {
+  color: #1db954;
+  transform: translateY(-50%) scale(1.1);
+}
+
+.search-submit-btn:active {
+  transform: translateY(-50%) scale(0.95);
+}
+
+/*  Loading State */
+.loader-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 60vh; 
+  width: 100%;
+  gap: 24px;
+  animation: fadeIn 0.3s ease-in;
+}
+
+.spinner {
+  width: 64px;
+  height: 64px;
+  border: 8px solid rgba(255, 255, 255, 0.1); 
+  border-radius: 50%;
+  border-top: 8px solid #1db954;
+  animation: spin 0.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  filter: drop-shadow(0 0 8px rgba(29, 185, 84, 0.3));
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.loading-text {
+  color: #1db954;
+  font-weight: 600;
+  font-size: 1.1rem;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.results-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+  width: 100%;
+  align-items: stretch; /* equal heights in a row */
+  padding-bottom: 50px;
+}
+
+.album-placeholder {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1; /* Forces the height to always match the width */
+  background-color: #282828;
+  border-radius: 4px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  order: 1;
+  /* Ensures the music note doesn't get too big */
+  position: relative; 
+  /* shimmer inside the box */
+  overflow: hidden;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+/* Show on hover */
+.card:hover .overlay {
+  opacity: 1;
+}
+
+/* Button styling */
+.play-btn {
+  background: white;
+  border: none;
+  border-radius: 50%;
+  padding: 10px;
+  cursor: pointer;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Smooth hover scale */
+.play-btn:hover {
+  transform: scale(1.1);
+}
+
+.placeholder-icon {
+  font-size: 1.5rem; /* Slightly smaller for the 2-column mobile view */
+  color: #1a1a1a;
+  opacity: 0.6;
+}
+
+/* Optional: Subtle pulse animation */
+.album-placeholder::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  transform: translateX(-100%);
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0,
+    rgba(255, 255, 255, 0.03) 20%,
+    rgba(255, 255, 255, 0.05) 60%,
+    rgba(255, 255, 255, 0)
+  );
+  animation: shimmer 2s infinite;
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.card {
+  position: relative; 
+  cursor: pointer;
+  min-height: 120px;
+  justify-content: center;
+  background-color: #181818;
+  border-radius: 12px;
+  padding: 16px;
+  border: 1px solid #282828;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.card-content-wrapper {
+  order: 2; 
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+.card-subtitle-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.album-title {
+  font-size: 0.95rem;
+  /* Truncate text if the album name is too long */
+  margin-bottom: 16px; 
+  line-height: 1.2;
+
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.artist-name {
+  font-size: 0.9rem;
+  color: #a7a7a7;
+  margin-right: 10px; 
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.card-animate {
+  animation: fadeInUp 0.4s ease-out forwards;
+}
+
+.card:hover {
+  transform: translateY(-5px);
+  background-color: #222;
+}
+
+.card h2 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+/* Meta info (Album + Genre) */
+.meta-info {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap; /* Prevents text clumping on small cards */
+  gap: 12px;
+  color: #b3b3b3;
+  justify-content: space-between; /* Pushes Genre to the right side */
+}
+
+.genre-tag {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  background: #333;
+  padding: 4px 4px;
+  margin-top: 4px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  color: #1db954;
+  text-transform: uppercase;
+  font-weight: bold;
+  line-height: 1;
+}
+
+/* 6. Song List */
+.song-list {
+  margin-top: 15px;
+  padding-left: 20px;
+  border-top: 1px solid #282828;
+  padding-top: 15px;
+}
+
+.song-item {
+  color: #b3b3b3;
+  margin-bottom: 8px;
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  margin-top: 40px;
+  padding-bottom: 20px;
+}
+
+.pagination-btn {
+  background-color: #282828;
+  color: #ffffff;
+  border: 1px solid #3e3e3e;
+  padding: 10px 24px;
+  border-radius: 50px; /* Pill shape */
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 100px;
+}
+
+.pagination-btn:hover:not(:disabled) {
+  background-color: #1db954; /* Spotify Green */
+  color: #000000;
+  border-color: #1db954;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(29, 185, 84, 0.3);
+}
+
+.pagination-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  filter: grayscale(1);
+}
+
+.page-info {
+  font-size: 0.85rem;
+  color: #b3b3b3;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  background: rgba(255, 255, 255, 0.05);
+  padding: 8px 16px;
+  border-radius: 20px;
+}
+.player-wrapper {
+  position: fixed;
+  bottom: 30px; /* Adjust this to push it further down/up */
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  width: 100%;
+  max-width: 450px;
+  padding: 0 20px;
+}
+
+.player-pill {
+  background: #000;
+  border-radius: 40px; /* This creates the 'Pill' shape */
+  align-items: center; /* Centers the whole stack */
+  width: 450px;       /* Or whatever width you prefer */
+  padding: 20px 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  border: 1px solid #222;
+}
+
+.player-info {
+  text-align: center;
+  width: 100%;
+}
+
+.player-album-name {
+  font-size: 1.1rem;
+  font-weight: 800;
+  margin: 0;
+  color: #fff;
+  /* Truncate if album name is too long */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.player-artist-name {
+  font-size: 0.85rem;
+  font-weight: 500;
+  margin: 2px 0 0 0;
+  color: #b3b3b3;
+}
+
+.progress-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;        
+  gap: 15px;         
+  margin-bottom: 10px;
+}
+
+.time-text {
+  font-size: 12px;
+  color: #b3b3b3;
+  min-width: 35px; 
+  font-family: 'Monaco', monospace; /* Monospace stops text jitter */
+}
+
+.left-time { text-align: left; }
+.right-time { text-align: right; }
+
+/* Row for the Back, Play, Forward buttons */
+.controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 30px;
+}
+
+.play-pause-btn {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: #fff;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+
+.play-pause-btn:hover {
+  transform: scale(1.1);
+}
+
+.nav-btn {
+  background: none;
+  border: none;
+  color: #fff;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+.nav-btn:hover {
+  opacity: 1;
+}
+
+/* Slider styling to keep it clean inside the pill */
+.progress-slider {
+  -webkit-appearance: none;
+  height: 6px; 
+  border-radius: 10px;
+  flex: 1;
+  appearance: none;
+  border-radius: 2px;
+  cursor: pointer;
+
+  /* Green (#1db954) for the progress 
+     Dark Grey (#444) for the remaining track
+  */
+  background: linear-gradient(
+    to right, 
+    #1db954 0%, 
+    #1db954 var(--progress), 
+    #444 var(--progress), 
+    #444 100%
+  );
+}
+
+/* Chrome/Safari Thumb */
+.progress-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  background: #ffffff;
+  border-radius: 50%;
+  border: none;
+  box-shadow: 0 0 2px rgba(0,0,0,0.5);
+  margin-top: -4px; /* Centers the thumb on the 6px track */
+}
+
+/* Firefox Track */
+.progress-slider::-moz-range-track {
+  background: #333;
+  height: 6px;
+  border-radius: 10px;
+}
+
+/* Firefox Progress */
+.progress-slider::-moz-range-progress {
+  background: #1db954;
+  height: 6px;
+  border-radius: 10px;
+}
+
+.progress-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+
+.progress-container:hover .progress-slider {
+  background: linear-gradient(
+    to right, 
+    #1ed760 0%, /* Brighter green on hover */
+    #1ed760 var(--progress), 
+    #555 var(--progress), /* Lighter grey on hover */
+    #555 100%
+  );
+}
+
+main, .results-grid {
+  padding-bottom: 120px; 
+}
+
+@media (max-width: 768px) {
+  .title {
+    font-size: 1.8rem;
+  }
+
+  .results-grid {
+    grid-template-columns: repeat(2, 1fr); 
+    gap: 12px; 
+    padding: 0 10px;
+  }
+
+  .container {
+    padding: 15px;
+  }
+
+  .card {
+    padding: 10px; 
+  }
+
+  .album-title {
+    font-size: 0.85rem; 
+  }
+
+  .artist-name {
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 700px) {
+  .results-grid {
+    grid-template-columns: 1fr !important; 
+    gap: 10px; 
+    padding: 0 15px;
+  }
+
+  .card {
+    display: flex;
+    flex-direction: row; 
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background: #121212;
+    border-radius: 8px;
+    height: auto; /* Let the height be determined by content */
+  }
+
+  .card-content-wrapper {
+    order: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    flex: 1;
+    overflow: hidden;
+    gap: 8px;
+  }
+
+  .album-title {
+    font-size: 1.1rem;
+    margin: 0 0 2px 0;
+    width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .card-subtitle-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .artist-name {
+    font-size: 0.85rem;
+    color: #b3b3b3;
+  }
+
+  .genre-tag {
+    font-size: 0.65rem;
+    background: #282828;
+    color: #1db954;
+    padding: 2px 6px;
+    border-radius: 3px;
+    text-transform: uppercase;
+  }
+
+  .album-placeholder {
+    width: 50px;
+    height: 50px;
+    margin-bottom: 0;
+    flex-shrink: 0;
+    order: 2; /* Ensures it stays on the far right */
+  }
+}

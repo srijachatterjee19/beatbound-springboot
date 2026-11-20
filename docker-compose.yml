@@ -1,5 +1,36 @@
-# Local PostgreSQL for development:  docker compose up -d
+# Whole app (frontend + backend + Postgres + Redis):  docker compose up -d --build
+#   then open http://localhost:8080
+# Only the databases, to run the backend with ./mvnw:  docker compose up -d postgres redis
 services:
+  frontend:
+    build: ./frontend
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      - backend
+
+  backend:
+    build: .
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/beatbound
+      DB_USER: beatbound
+      DB_PASSWORD: beatbound
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      # Stream the MP3s bundled in the image; set USE_LOCAL=false and S3_BUCKET=... to use S3
+      USE_LOCAL: ${USE_LOCAL:-true}
+      S3_BUCKET: ${S3_BUCKET:-}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+    ports:
+      # exposed directly too, for k6 scripts and /metrics
+      - "${BACKEND_PORT:-5001}:5001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+
   postgres:
     image: postgres:16-alpine
     environment:
