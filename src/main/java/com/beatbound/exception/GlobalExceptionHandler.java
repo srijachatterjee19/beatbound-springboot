@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -25,6 +26,17 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidRequestException.class)
     public ResponseEntity<ApiResponse<Void>> badRequest(InvalidRequestException ex) {
         return ResponseEntity.badRequest().body(ApiResponse.error(ex.getMessage()));
+    }
+
+    /**
+     * A query or path parameter that can't be converted to its type, e.g. ?page=abc or ?size=1.5.
+     * That's the client's mistake, so 400. Without this, the catch-all below would make it a 500:
+     * this exception doesn't implement ErrorResponse, so it wouldn't keep Spring's own 400.
+     * The rejected value isn't echoed back, only the parameter name.
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiResponse<Void>> typeMismatch(MethodArgumentTypeMismatchException ex) {
+        return ResponseEntity.badRequest().body(ApiResponse.error(ex.getName() + " has an invalid value"));
     }
 
     @ExceptionHandler(Exception.class)

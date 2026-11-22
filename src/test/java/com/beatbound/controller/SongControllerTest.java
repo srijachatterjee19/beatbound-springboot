@@ -99,6 +99,19 @@ class SongControllerTest {
     }
 
     @Test
+    void nonNumericPagingIsBadRequestNotServerError() throws Exception {
+        mvc.perform(get("/api/music/songs").param("page", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error").value("page has an invalid value"));
+        mvc.perform(get("/api/music/songs").param("size", "1.5"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("size has an invalid value"));
+        mvc.perform(get("/api/music/songs/search").param("q", "dream").param("page", "x"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void rejectsBadPaging() throws Exception {
         mvc.perform(get("/api/music/songs").param("size", "101"))
                 .andExpect(status().isBadRequest())
