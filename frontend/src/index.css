@@ -464,6 +464,17 @@ h1, h2, h3, p, span {
   background-color: #222;
 }
 
+/* Songs with no audio file (fileThere: false): visible, but clearly not playable */
+.card.disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.card.disabled:hover {
+  transform: none;
+  background-color: #181818;
+}
+
 .card h2 {
   margin: 0;
   font-size: 1.5rem;

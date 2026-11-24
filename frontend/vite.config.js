@@ -7,5 +7,9 @@ export default defineConfig({
   server: {
     host: "0.0.0.0", // required for Docker
     port: 5173,
+    // Dev only: send API calls to the Spring Boot backend (nginx does this in Docker)
+    proxy: {
+      "/api": process.env.API_URL || "http://localhost:5001",
+    },
   },
 })

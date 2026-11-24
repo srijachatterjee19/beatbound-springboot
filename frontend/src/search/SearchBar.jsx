@@ -31,7 +31,12 @@ const SearchCard = memo(({ item, isPlaying, isCurrent }) => {
   };
 
   return (
-    <div className={`card card-animate ${!isPlayable ? 'disabled' : ''}  `} onClick={handleCardClick}>
+    <div
+      className={`card card-animate ${!isPlayable ? 'disabled' : ''}`}
+      onClick={handleCardClick}
+      aria-disabled={!isPlayable}
+      title={isPlayable ? undefined : 'No audio file for this song yet'}
+    >
 
       <div className="album-placeholder">
 
@@ -58,8 +63,7 @@ const SearchCard = memo(({ item, isPlaying, isCurrent }) => {
         <h2 className="album-title">{item.album}</h2>
         <div className="card-subtitle-row">
           <span className="artist-name">{item.title}</span>
-          <span className="genre-tag">{item.genre}</span>
-        </div>
+          <span className="genre-tag">{item.genre}</span>        </div>
       </div>
     </div>
   );

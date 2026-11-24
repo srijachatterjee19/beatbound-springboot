@@ -51,16 +51,25 @@ public class S3StreamingStrategy implements StreamingStrategy {
                 .expireAfterWrite(cacheTtl)
                 .maximumSize(10_000)
                 .build();
+        log.info("Streaming strategy: S3 (bucket={}, region={}, links valid {}, reused for {}). "
+                        + "Clients download the audio from S3 directly.",
+                bucket, properties.s3().region(), urlTtl, cacheTtl);
     }
 
     @Override
     public ResponseEntity<Map<String, String>> stream(String id) {
-        String url = urlCache.get(id + ".mp3", this::presign);
+        String key = id + ".mp3";
+        String url = urlCache.getIfPresent(key);
+        boolean reused = url != null;
+        if (!reused) {
+            url = urlCache.get(key, this::presign);
+        }
+        // Log where the link points, never the link itself: it works for anyone until it expires
+        log.info("Streaming song {} from S3: s3://{}/{} ({} link)", id, bucket, key, reused ? "cached" : "new");
         return ResponseEntity.ok(Map.of("url", url));
     }
 
     private String presign(String key) {
-        log.debug("Presigned URL cache miss: {}", key);
         return presigner.presignGetObject(req -> req
                         .signatureDuration(urlTtl)
                         .getObjectRequest(get -> get.bucket(bucket).key(key)))

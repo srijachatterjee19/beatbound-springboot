@@ -64,6 +64,237 @@ false (`nextCursor` is then absent). `page` still works for jumping to a page nu
 the deeper the page. Sending both `page` and `cursor`, or a malformed cursor, returns 400. Treat the cursor as
 an opaque string.
 
+## Streaming from S3
+
+In S3 mode the backend never sends audio. `GET /api/music/stream/{id}` returns `{ "url": "<presigned link>" }`
+for the object `{id}.mp3`, and the browser plays the MP3 straight from S3, which handles Range requests (seeking)
+itself. Signing a link happens locally: the backend makes no call to S3.
+
+```
+browser ──GET /api/music/stream/1──▶ backend ──▶ { url } (signed, valid 1h, reused for 59m)
+browser ──GET <url>, Range: bytes=…──▶ S3 ──▶ 206 audio/mpeg
+```
+
+### Setup
+
+1. **IAM:** create a policy that only covers the bucket and attach it to the user whose access key the app uses:
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       { "Effect": "Allow", "Action": ["s3:CreateBucket", "s3:ListBucket", "s3:GetBucketLocation"],
+         "Resource": "arn:aws:s3:::my-bucket" },
+       { "Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject"],
+         "Resource": "arn:aws:s3:::my-bucket/*" }
+     ]
+   }
+   ```
+   `GetObject` is what makes the links work: a presigned link can only do what the key that signed it can do.
+   Then `aws configure` with that user's access key.
+2. **Bucket and songs:** keep Block Public Access on (the links grant access, the bucket stays private):
+   ```bash
+   aws s3 mb s3://my-bucket --region ap-south-1
+   aws s3 cp songs/ s3://my-bucket/ --recursive --exclude "*" --include "*.mp3" --content-type audio/mpeg
+   ```
+   Keys must be `{id}.mp3`, the same names as in `songs/`. `--content-type audio/mpeg` lets browsers play them.
+3. **Run** with the bucket's region (`AWS_REGION` defaults to `us-east-1`; a mismatch makes every link fail):
+   ```bash
+   USE_LOCAL=false S3_BUCKET=my-bucket AWS_REGION=ap-south-1 ./mvnw spring-boot:run
+   ```
+   No bucket CORS rule is needed: the player sets `audio.src`, which may load from another origin.
+
+### Logs
+
+At startup the active strategy is logged (it is chosen once from `USE_LOCAL`; restart to switch):
+
+```
+INFO S3StreamingStrategy    : Streaming strategy: S3 (bucket=my-bucket, region=ap-south-1, links valid PT1H, reused for PT59M). Clients download the audio from S3 directly.
+INFO LocalStreamingStrategy : Streaming strategy: LOCAL (dir=/…/songs). This server sends the audio itself.
+```
+
+Then one line per stream request. `new` means a link was signed, `cached` that one from the last 59 minutes was
+reused. The signed link itself is never logged: anyone holding it can download the file until it expires.
+
+```
+INFO S3StreamingStrategy    : Streaming song 1 from S3: s3://my-bucket/1.mp3 (new link)
+INFO S3StreamingStrategy    : Streaming song 1 from S3: s3://my-bucket/1.mp3 (cached link)
+INFO LocalStreamingStrategy : Streaming song 1 from local file 1.mp3
+```
+
+These lines (and `/metrics`) only show that a link was handed out, not that S3 delivered the audio. To see
+the download, check the browser's Network tab: a `media` request to `my-bucket.s3.<region>.amazonaws.com/1.mp3`
+with status 206. For bucket-side numbers (requests, bytes, 4xx errors), turn on S3 request metrics in the
+bucket's Metrics tab.
+
+### Frontend error handling
+
+The player (`frontend/src/music-player/MusicPlayer.jsx`) logs through `frontend/src/utils/logger.js`
+(timestamp, level, module; debug lines only in dev builds):
+
+| Failure | Handling |
+|---|---|
+| `/stream/{id}` returns an error, or the backend is unreachable | Logged with the song id, status and the backend's `error` message (`Stream request failed …`); no source is set |
+| The S3 link fails, typically because it expired during a pause of more than an hour | The player fetches a fresh link once and resumes at the same position (`Stream link failed, fetching a fresh one` → `Resumed with a fresh stream link`). If the fresh link fails too, it logs and stops |
+| The song has no audio file (`fileThere: false`) | The card is dimmed, has no play button and ignores clicks; the player never requests a link for it |
+
+### Testing the expired-link resume
+
+**What happens:** after a pause longer than the link's lifetime, the browser's next request to S3 gets a 403.
+The player asks `/stream/{id}` again. The backend signs a new link, because the old one left the cache a minute
+before it expired. The player then seeks back to the saved position and plays again, if the listener pressed play.
+
+**Coverage:**
+
+| Part | How it's tested |
+|---|---|
+| Link contents, one cached link per song, fail fast without a bucket | Automated: `S3StreamingStrategyTest` (`./mvnw verify`) |
+| A new link is issued once the cached one has expired | Manual, steps below |
+| The player refreshes the link once, resumes at the same position, and gives up if the new link fails too | Manual, steps below (the frontend has no automated tests) |
+
+**Manual test (about 2 minutes, against the real bucket).** Start the backend with a short link lifetime.
+At 90s, links are reused for 45s, half the lifetime, because it's under 2 minutes:
+
+```bash
+BEATBOUND_S3_URLTTL=90s USE_LOCAL=false S3_BUCKET=my-bucket AWS_REGION=ap-south-1 ./mvnw spring-boot:run
+```
+
+1. Open the app with DevTools open (Console and Network tabs). Play song 1 for about 20 seconds, then pause.
+2. Wait more than 90 seconds, then press play.
+3. Check:
+   - **Console:** `WARN [MusicPlayer] Stream link failed, fetching a fresh one {…, linkExpired: true}`, then
+     `INFO [MusicPlayer] Resumed with a fresh stream link {trackId: '1', position: ~20}`
+   - **Network:** a `403` from `my-bucket.s3.<region>.amazonaws.com/1.mp3`, a new `/api/music/stream/1`,
+     then a `206` from S3 with a different `X-Amz-Date`
+   - **Backend log:** a second `Streaming song 1 from S3: s3://my-bucket/1.mp3 (new link)`
+   - **Player:** the song continues from about 0:20, not from the start
+4. **The "give up" case:** pause again, delete `1.mp3` from the bucket (or stop the backend), wait more than 90
+   seconds and press play. Expect one refresh attempt, then `ERROR … giving up` or `Stream request failed`,
+   and no retry loop. Upload the file again afterwards.
+
+Seeking while paused after the link has expired follows the same path, and resumes at the spot the listener
+seeked to.
+
+### Known gaps
+
+- The backend returns a link for any valid id without checking the DB, so songs that aren't in the catalogue
+  or have no file get a link that S3 answers with 404.
+- Credentials aren't checked at startup: with none at all, `/stream` returns 500; with a deleted key or a wrong
+  region, links are issued but S3 rejects them.
+- `docker-compose.yml` doesn't pass AWS credentials to the backend container, so S3 mode only works when
+  running the app directly.
+- The link cache is shared by all listeners, so a link can be handed out with only minutes left (reused for 59
+  of its 60 minutes). The player recovers, but reusing for half the lifetime would guarantee at least 30 minutes.
+- The expired-link resume flow is only tested manually: there's no automated test for issuing a new link after
+  the cache expires, and the frontend has no tests.
+
+## Load testing (streaming)
+
+### Machine and tools
+
+All runs used one laptop, with k6 and the server on the **same machine**:
+
+| | |
+|---|---|
+| Machine | MacBook, Intel Core i7-9750H @ 2.60GHz, 6 cores / 12 threads, 32 GB RAM, macOS 15.7.9 |
+| Server | Spring Boot 3.5.6 on OpenJDK 17.0.16 (Maven 3.9.9), default JVM and Tomcat settings (200 worker threads) |
+| Load generator | k6 v1.7.1 |
+| Songs | `1.mp3` (5,079,298 bytes) and `2.mp3` (7,467,885 bytes), in `songs/` and in the S3 bucket |
+| S3 | A private bucket in `ap-south-1` (Mumbai), reached over a home internet connection (~50–80 Mbps measured) |
+| Server settings | `CACHE_TYPE=none` (neither stream path uses the DB or Redis); one INFO log line per stream request |
+
+### Scripts
+
+| Script | Mode | What one iteration does |
+|---|---|---|
+| `scripts/k6-stream-local.js` | `full` | Local mode: download the whole MP3 from the server (200) |
+| | `range` | Local mode: a 256 KB `Range` request at a random offset (206) |
+| | `notfound` | `/stream/999` (404) |
+| `scripts/k6-stream-s3.js` | `link` | S3 mode: only `GET /api/music/stream/{id}` → `{ url }`. Everything the server does for a play |
+| | `range` | S3 mode: get the link, then a 256 KB `Range` request to S3 at a random offset |
+| | `full` | S3 mode: get the link, then the whole file from S3 |
+
+`k6-stream-s3.js` times each step separately with its own metrics:
+- `link_ms`: the backend
+- `audio_ttfb_ms`: S3's time to first byte
+- `audio_ms`: the whole S3 request
+- `play_ms`: both steps together
+- `audio_bytes`: the size of each audio response
+
+`range` and `full` download real bytes from S3, billed as data transfer out (the first 100 GB a month are free).
+
+### Metrics recorded
+
+- **Client side (k6):**
+  - requests/s
+  - `http_req_duration` p50/p95/p99
+  - `http_req_failed`
+  - `data_received`: what the server sent, because k6 only talks to the server in local mode and in S3 `link` mode
+- **Server side,** read from `/metrics` once a second during each run:
+  - `process_cpu_usage`: the server's share of all 12 cores
+  - `system_cpu_usage`: the whole machine
+  - `jvm_threads_live_threads`
+
+  For example:
+
+  ```bash
+  while true; do curl -s localhost:5001/metrics | grep -E '^(process_cpu_usage|system_cpu_usage|jvm_threads_live_threads) '; sleep 1; done
+  ```
+
+- **Checked against each other:** k6's request count, the `/metrics` count for `uri="/api/music/stream/{id}"` and the number of `Streaming song` log lines matched (143,598 in the S3 run).
+
+### How to reproduce
+
+```bash
+docker compose up -d postgres                     # the app needs the DB to start
+
+# S3 mode
+USE_LOCAL=false S3_BUCKET=my-bucket AWS_REGION=ap-south-1 CACHE_TYPE=none ./mvnw spring-boot:run
+MODE=link  VUS=10 DUR=20s k6 run scripts/k6-stream-s3.js       # repeat with VUS=150, 250, 300
+MODE=range VUS=1  DUR=15s k6 run scripts/k6-stream-s3.js       # no other load: S3 as seen from this machine
+MODE=range VUS=10 DUR=20s k6 run scripts/k6-stream-s3.js
+MODE=full  VUS=5  DUR=20s k6 run scripts/k6-stream-s3.js
+
+# Local mode (restart the server)
+USE_LOCAL=true CACHE_TYPE=none ./mvnw spring-boot:run
+MODE=full  VUS=10 DUR=20s k6 run scripts/k6-stream-local.js    # repeat with VUS=150, 250, 300
+```
+
+Run the `/metrics` loop above in a second terminal during each run, and leave a few seconds between runs.
+Expect different absolute numbers on other machines and networks; compare the ratios.
+
+### Results (2026-11-24)
+
+**Server cost, same load in both modes** (local `full` vs S3 `link`, 20s each):
+
+| VUs | Local: req/s, p95, failed | S3: req/s, p95, failed | Server sent per request (local / S3) | Server CPU (local / S3) |
+|---|---|---|---|---|
+| 10 | 245, 88 ms, 0% | 6,209, 2.8 ms, 0% | 6.28 MB / 556 B | 42.7% / 36.7% |
+| 150 | 171, 2.55 s, 4.5% | 8,345, 37 ms, 0% | 6.11 MB / 556 B | 50.3% / 48.5% |
+| 250 | 159, 4.10 s, 24.5% | 8,106, 68 ms, 0% | 5.36 MB / 556 B | 44.3% / 46.5% |
+| 300 | 213, 3.97 s, **55.6%** | 8,333, 72 ms, **0%** | 3.83 MB / 556 B | 45.1% / 47.4% |
+
+- Per play, the server sends ~11,000× fewer bytes and uses ~30× less CPU (~21 ms vs ~0.7 ms) in S3 mode.
+- Local failures were `unexpected EOF`: connections cut partway through a download. Local's requests/s rises at 300 VUs only because failed downloads end early.
+- Both modes reached ~214 live threads (Tomcat's pool full) at 250+ VUs. S3 requests then only queue, while local downloads fail.
+
+**S3 end to end** (link + audio from S3, over the home connection):
+
+| Run | Plays/s | Link p50 | S3 first byte p50 / p95 | S3 request p50 / p95 | Downloaded |
+|---|---|---|---|---|---|
+| `range`, 1 VU | 6.9 | 0.98 ms | 58 ms / 90 ms | 138 ms / 187 ms | 28 MB |
+| `range`, 10 VUs | 24 | 1.0 ms | 212 ms / 621 ms | 339 ms / 744 ms | 132 MB |
+| `full`, 5 VUs | 1.6 | 1.1 ms | 160 ms / 392 ms | 2.6 s / 6.3 s | 221 MB |
+
+At 10 VUs the limit was the internet connection (~6–10 MB/s total), not S3.
+
+### Limits
+
+- **The machine was the bottleneck** (83–93% total CPU), because k6 and the server competed for it. Absolute throughput is this laptop's; the ratios are what carry over.
+- **S3 timings include the home internet connection**, so they measure S3 as seen from here, not S3's capacity.
+- **A VU is a tight loop, not a listener.** 300 VUs downloading nonstop is far more load than 300 people listening.
+- **Server metrics in S3 mode count links handed out, not audio delivered.**
+- **Not done yet:** running k6 from a separate machine or an EC2 instance in `ap-south-1`, modelling listeners with `constant-arrival-rate`, repeated runs to measure variance, and a run with per-request logging turned off.
+
 ## Configuration (env vars)
 
 | Variable | Default | Meaning |
@@ -72,7 +303,8 @@ an opaque string.
 | `USE_LOCAL` | `false` | `true` = stream from disk, `false` = presigned S3 URL |
 | `SONGS_DIR` | `songs` | Folder with `{id}.mp3` files (local mode) |
 | `S3_BUCKET` | — | Required in S3 mode |
-| `AWS_REGION` | `us-east-1` | S3 region |
+| `AWS_REGION` | `us-east-1` | S3 region; must match the bucket's |
+| `BEATBOUND_S3_URLTTL` | `1h` | How long a presigned link works (links are reused until 1 minute before) |
 | `DB_URL` | `jdbc:postgresql://localhost:5432/beatbound` | JDBC URL |
 | `DB_USER` / `DB_PASSWORD` | `beatbound` / `beatbound` | DB credentials |
 | `REDIS_HOST` / `REDIS_PORT` | `localhost` / `6379` | Redis cache |
