@@ -1,0 +1,9 @@
+apiVersion: 1
+
+providers:
+  - name: beatbound
+    folder: Beatbound
+    type: file
+    allowUiUpdates: true     # edits in the UI are allowed but not saved back to the JSON file
+    options:
+      path: /var/lib/grafana/dashboards

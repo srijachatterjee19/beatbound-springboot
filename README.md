@@ -43,6 +43,47 @@ MODE=deep   VUS=20 DUR=15s k6 run scripts/k6-catalog.js   # ?page=N   (OFFSET)
 MODE=cursor VUS=20 DUR=15s k6 run scripts/k6-catalog.js   # ?cursor=N (keyset)
 ```
 
+### Observability (Prometheus + Grafana, local)
+
+Prometheus and Grafana run as an opt-in Compose profile, so a plain `docker compose up` doesn't start them:
+
+```bash
+docker compose --profile observability up -d prometheus grafana
+```
+
+- **Grafana:** http://localhost:3000 opens the **Beatbound** dashboard without logging in (read-only). Log in as `admin` / `admin` (or `GRAFANA_ADMIN_PASSWORD`) to edit it.
+- **Prometheus:** http://localhost:9090. It scrapes `/metrics` on the host's port 5001 every 5s, so it works whether the backend runs with `./mvnw` or in Compose.
+- Both ports are bound to `127.0.0.1`. These are local tools, not part of the EC2 deployment.
+
+The dashboard (`observability/grafana/dashboards/beatbound.json`) has these panels:
+
+| Row | Panels |
+|---|---|
+| HTTP | requests/s, p95 and p99 latency per route; 4xx/5xx errors per route and status |
+| Pagination | requests/s and p50/p95 latency for offset (`?page=N`) vs keyset (`?cursor=N`) |
+| Server | Tomcat busy vs max worker threads, JVM threads, server and machine CPU, Hikari pool (active, idle, waiting) and connection wait time |
+| Redis cache | hit ratio and hits/misses per cache (empty with `CACHE_TYPE=none`) |
+| k6 | client-side requests/s, VUs and latency, when k6 sends its metrics to Prometheus |
+
+Offset and keyset requests share the route `/api/music/songs`, so the app adds a `paging` tag
+(`offset`, `cursor` or `none`) to `http_server_requests_seconds` (`PagingObservationConvention`). The
+server-side percentiles are estimated from the histogram buckets in `application.yml` (5ms to 5s), so
+they're approximate.
+
+To show k6's own numbers next to the server's, send them to Prometheus:
+
+```bash
+export K6_PROMETHEUS_RW_SERVER_URL=http://localhost:9090/api/v1/write
+export K6_PROMETHEUS_RW_TREND_AS_NATIVE_HISTOGRAM=true                  # percentiles that combine correctly
+export K6_SYSTEM_TAGS=status,method,name,scenario,expected_response     # no per-URL series
+MODE=deep   VUS=10 DUR=15s k6 run -o experimental-prometheus-rw scripts/k6-catalog.js
+MODE=cursor VUS=10 DUR=15s k6 run -o experimental-prometheus-rw scripts/k6-catalog.js
+```
+
+k6 pushes its metrics every few seconds, so its requests/s panel is approximate. The server-side
+requests/s panel counts every request. Prometheus and Grafana also use CPU on the same machine, so
+leave them stopped for runs whose numbers you want to compare with the results below.
+
 Docker: `docker build -t beatbound . && docker run -p 5001:5001 -e USE_LOCAL=true -e DB_URL=jdbc:postgresql://host.docker.internal:5432/beatbound beatbound`
 
 ## Endpoints
@@ -371,8 +412,9 @@ com.beatbound
 ├── model/                    Song entity
 ├── dto/                      ApiResponse envelope, SongDto (JSON shape + cached value), SongPage
 ├── exception/                SongNotFoundException, InvalidRequestException, GlobalExceptionHandler
-└── config/                   properties, CORS, request logging, S3 client, Redis cache
-scripts/                      seed-bulk.sql (1M synthetic songs), k6-catalog.js (load test)
+└── config/                   properties, CORS, request logging, S3 client, Redis cache, paging metric tag
+scripts/                      seed-bulk.sql (1M synthetic songs), k6 load tests (catalogue, streaming)
+observability/                Prometheus scrape config, Grafana data source and dashboard (provisioned)
 ```
 
 Request flow: `controller → service → repository → database`. Tests mirror the same packages.

@@ -1,6 +1,8 @@
 # Whole app (frontend + backend + Postgres + Redis):  docker compose up -d --build
 #   then open http://localhost:8080
 # Only the databases, to run the backend with ./mvnw:  docker compose up -d postgres redis
+# Prometheus + Grafana (opt-in, local only):           docker compose --profile observability up -d prometheus grafana
+#   then open http://localhost:3000 (dashboard "Beatbound"); Prometheus is on http://localhost:9090
 services:
   frontend:
     build: ./frontend
@@ -58,5 +60,48 @@ services:
       interval: 5s
       retries: 10
 
+  # --- Observability: only started with --profile observability ---
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: ["observability"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+      # Lets k6 push its own metrics here (k6 run -o experimental-prometheus-rw), with latency as
+      # native histograms so percentiles can be combined across k6's series
+      - --web.enable-remote-write-receiver
+      - --enable-feature=native-histograms
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - beatbound-prometheus:/prometheus
+    # Scrapes the backend through the host's port 5001 (see prometheus.yml). host-gateway makes
+    # host.docker.internal work on Linux too; Docker Desktop provides it already.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      # Bound to localhost only: these are local tools, not something to expose on a network
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+
+  grafana:
+    image: grafana/grafana:12.0.2
+    profiles: ["observability"]
+    environment:
+      # Local use only: open the dashboard without logging in (read-only); log in as admin to edit
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/beatbound.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      - prometheus
+
 volumes:
   beatbound-db:
+  beatbound-prometheus:
