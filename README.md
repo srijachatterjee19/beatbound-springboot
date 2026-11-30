@@ -189,6 +189,11 @@ seeked to.
 
 ## Load testing (streaming)
 
+This is one experiment on one laptop. It compares how much work the server does per play in local mode
+and in S3 mode, under the same k6 load. k6 and the server ran on the same machine and competed for its CPU,
+so the absolute numbers (requests/s, latency) describe that laptop on that day, not the server's production
+capacity. The result is the comparison between the two modes.
+
 ### Machine and tools
 
 All runs used one laptop, with k6 and the server on the **same machine**:
@@ -264,6 +269,10 @@ Expect different absolute numbers on other machines and networks; compare the ra
 
 ### Results (2026-11-24)
 
+Each row is a single 20s run, with k6 and the server sharing the laptop above. During the runs the machine
+was at 83–93% total CPU, so from 150 VUs up the requests/s figures show where this laptop ran out of CPU,
+not the server's ceiling. Each setting was run once, so run-to-run variance wasn't measured.
+
 **Server cost, same load in both modes** (local `full` vs S3 `link`, 20s each):
 
 | VUs | Local: req/s, p95, failed | S3: req/s, p95, failed | Server sent per request (local / S3) | Server CPU (local / S3) |
@@ -273,9 +282,10 @@ Expect different absolute numbers on other machines and networks; compare the ra
 | 250 | 159, 4.10 s, 24.5% | 8,106, 68 ms, 0% | 5.36 MB / 556 B | 44.3% / 46.5% |
 | 300 | 213, 3.97 s, **55.6%** | 8,333, 72 ms, **0%** | 3.83 MB / 556 B | 45.1% / 47.4% |
 
-- Per play, the server sends ~11,000× fewer bytes and uses ~30× less CPU (~21 ms vs ~0.7 ms) in S3 mode.
-- Local failures were `unexpected EOF`: connections cut partway through a download. Local's requests/s rises at 300 VUs only because failed downloads end early.
-- Both modes reached ~214 live threads (Tomcat's pool full) at 250+ VUs. S3 requests then only queue, while local downloads fail.
+- **Bytes per play:** in S3 mode the server sent ~11,000× fewer bytes per request (556 B vs ~6 MB). This comes from the design (it sends a link instead of the file), so it doesn't depend on the machine.
+- **CPU per play:** at 10 VUs the server used ~21 ms of CPU per local download and ~0.7 ms per S3 link (server CPU share × 12 cores ÷ requests/s), about 30× less. These figures come from this laptop with k6 competing for the same cores. Expect the ratio to carry over to other machines, not the milliseconds.
+- **Failures:** local failures were `unexpected EOF`, connections cut partway through a download. Local's requests/s rises at 300 VUs only because failed downloads end early. S3 `link` mode had no failures up to 300 VUs in these runs.
+- **Threads:** both modes reached ~214 live threads (Tomcat's pool full) at 250+ VUs. After that, S3 requests only queued, while local downloads failed.
 
 **S3 end to end** (link + audio from S3, over the home connection):
 
@@ -287,9 +297,9 @@ Expect different absolute numbers on other machines and networks; compare the ra
 
 At 10 VUs the limit was the internet connection (~6–10 MB/s total), not S3.
 
-### Limits
+### What these numbers don't show
 
-- **The machine was the bottleneck** (83–93% total CPU), because k6 and the server competed for it. Absolute throughput is this laptop's; the ratios are what carry over.
+- **Production capacity.** The machine was the bottleneck (83–93% total CPU) because k6 and the server competed for it. The absolute throughput belongs to this laptop; the ratios are what carry over.
 - **S3 timings include the home internet connection**, so they measure S3 as seen from here, not S3's capacity.
 - **A VU is a tight loop, not a listener.** 300 VUs downloading nonstop is far more load than 300 people listening.
 - **Server metrics in S3 mode count links handed out, not audio delivered.**
