@@ -2,7 +2,7 @@
 
 A full-stack music streaming app with a Spring Boot API, React frontend, PostgreSQL catalogue, Redis caching, and AWS S3 audio delivery.
 
-[\[**Live demo**\]](https://ec2-52-66-167-127.ap-south-1.compute.amazonaws.com/)
+[\[**Live demo**\]](https://52.66.167.127/)
 
 ## What it does
 
@@ -10,6 +10,8 @@ A full-stack music streaming app with a Spring Boot API, React frontend, Postgre
 - Stream audio from local files or play it directly from S3 using presigned URLs.
 - Use Redis to cache catalogue reads, with PostgreSQL fallback if cache operations fail.
 - Seed and benchmark a large synthetic catalogue.
+
+![alt text](image.png)
 
 ## Stack
 
