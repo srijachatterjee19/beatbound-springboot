@@ -1,0 +1,153 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beatbound-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify backend and frontend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Run backend tests
+        run: ./mvnw --batch-mode verify
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Lint frontend
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+  publish-images:
+    name: Build and publish container images
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/beatbound-backend:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/beatbound-backend:latest
+
+      - name: Build and publish frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/beatbound-frontend:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/beatbound-frontend:latest
+
+  deploy:
+    name: Deploy to EC2
+    needs: publish-images
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Install EC2 SSH credentials
+        env:
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          test -n "$EC2_SSH_KEY"
+          test -n "$EC2_KNOWN_HOSTS"
+          install -m 700 -d ~/.ssh
+          printf '%s\\n' "$EC2_SSH_KEY" > ~/.ssh/beatbound_ec2
+          chmod 600 ~/.ssh/beatbound_ec2
+          printf '%s\\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Update checkout and restart the stack
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_APP_DIR: ${{ vars.EC2_APP_DIR }}
+          IMAGE_TAG: ${{ github.sha }}
+          IMAGE_OWNER: ${{ github.repository_owner }}
+        run: |
+          test -n "$EC2_HOST"
+          test -n "$EC2_USER"
+          test -n "$EC2_APP_DIR"
+          ssh -i ~/.ssh/beatbound_ec2 -o IdentitiesOnly=yes "$EC2_USER@$EC2_HOST" \\
+            "bash -s -- '$EC2_APP_DIR' '$IMAGE_TAG' '$IMAGE_OWNER'" <<'REMOTE'
+          set -euo pipefail
+          app_dir="$1"
+          image_tag="$2"
+          image_owner="$3"
+
+          expected_origin='https://github.com/srijachatterjee19/beatbound-springboot.git'
+          actual_origin="$(git -C "$app_dir" remote get-url origin)"
+          if [[ "$actual_origin" != "$expected_origin" && "$actual_origin" != 'git@github.com:srijachatterjee19/beatbound-springboot.git' ]]; then
+            echo "Unexpected Git remote in $app_dir; refusing deployment."
+            exit 1
+          fi
+          if [[ -n "$(git -C "$app_dir" status --porcelain)" ]]; then
+            echo "Working tree in $app_dir has local changes; refusing to overwrite them."
+            exit 1
+          fi
+
+          git -C "$app_dir" fetch origin main
+          git -C "$app_dir" checkout main
+          git -C "$app_dir" merge --ff-only "$image_tag"
+
+          cd "$app_dir"
+          export BACKEND_IMAGE="ghcr.io/${image_owner,,}/beatbound-backend:${image_tag}"
+          export FRONTEND_IMAGE="ghcr.io/${image_owner,,}/beatbound-frontend:${image_tag}"
+          docker compose pull backend frontend
+          docker compose up -d --no-build --remove-orphans
+          docker image prune -f
+          REMOTE
