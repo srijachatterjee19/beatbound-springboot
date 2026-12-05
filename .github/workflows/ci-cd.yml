@@ -102,6 +102,9 @@ jobs:
     needs: publish-images
     runs-on: ubuntu-latest
     environment: production
+    permissions:
+      contents: read
+      packages: read
     steps:
       - name: Install EC2 SSH credentials
         env:
@@ -116,6 +119,18 @@ jobs:
           printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
 
+      - name: Send temporary package-read token to EC2
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          test -n "$EC2_HOST"
+          test -n "$EC2_USER"
+          test -n "$GHCR_TOKEN"
+          printf '%s' "$GHCR_TOKEN" | ssh -i ~/.ssh/beatbound_ec2 -o IdentitiesOnly=yes "$EC2_USER@$EC2_HOST" \
+            "umask 077; cat > /tmp/beatbound-ghcr-token"
+
       - name: Update checkout and restart the stack
         env:
           EC2_HOST: ${{ secrets.EC2_HOST }}
@@ -123,16 +138,35 @@ jobs:
           EC2_APP_DIR: ${{ vars.EC2_APP_DIR }}
           IMAGE_TAG: ${{ github.sha }}
           IMAGE_OWNER: ${{ github.repository_owner }}
+          GHCR_USERNAME: ${{ github.actor }}
         run: |
           test -n "$EC2_HOST"
           test -n "$EC2_USER"
           test -n "$EC2_APP_DIR"
           ssh -i ~/.ssh/beatbound_ec2 -o IdentitiesOnly=yes "$EC2_USER@$EC2_HOST" \
-            "bash -s -- '$EC2_APP_DIR' '$IMAGE_TAG' '$IMAGE_OWNER'" <<'REMOTE'
+            "bash -s -- '$EC2_APP_DIR' '$IMAGE_TAG' '$IMAGE_OWNER' '$GHCR_USERNAME'" <<'REMOTE'
           set -euo pipefail
           app_dir="$1"
           image_tag="$2"
           image_owner="$3"
+          ghcr_username="$4"
+          ghcr_token_file=/tmp/beatbound-ghcr-token
+          backup_name=beatbound-frontend-rollback
+          had_frontend=false
+          compose=(docker compose -p beatbound-backend-springboot -f docker-compose.yml -f docker-compose.prod.yml)
+
+          cleanup() {
+            status=$?
+            docker logout ghcr.io >/dev/null 2>&1 || true
+            rm -f "$ghcr_token_file"
+            if [[ $status -ne 0 && "$had_frontend" == true ]]; then
+              "${compose[@]}" rm -sf frontend || true
+              docker rename "$backup_name" beatbound-frontend
+              docker start beatbound-frontend
+            fi
+            return "$status"
+          }
+          trap cleanup EXIT
 
           expected_origin='https://github.com/srijachatterjee19/beatbound-springboot.git'
           actual_origin="$(git -C "$app_dir" remote get-url origin)"
@@ -158,13 +192,17 @@ jobs:
           export BACKEND_IMAGE="ghcr.io/${image_owner,,}/beatbound-backend:${image_tag}"
           export FRONTEND_IMAGE="ghcr.io/${image_owner,,}/beatbound-frontend:${image_tag}"
           export FRONTEND_PORT=80
-          compose=(docker compose -p beatbound-backend-springboot -f docker-compose.yml -f docker-compose.prod.yml)
           "${compose[@]}" config --quiet
+
+          ghcr_token="$(cat "$ghcr_token_file")"
+          printf '%s' "$ghcr_token" | docker login ghcr.io --username "$ghcr_username" --password-stdin
+          unset ghcr_token
           "${compose[@]}" pull backend frontend
+          docker logout ghcr.io
+          rm -f "$ghcr_token_file"
 
           # The HTTPS frontend is currently a standalone container. Keep it available for rollback
           # until the Compose-managed replacement has passed its config and HTTPS checks.
-          backup_name=beatbound-frontend-rollback
           if docker container inspect "$backup_name" >/dev/null 2>&1; then
             echo "Found $backup_name from an earlier failed deploy; refusing to replace it."
             exit 1
@@ -175,19 +213,6 @@ jobs:
             docker rename beatbound-frontend "$backup_name"
             had_frontend=true
           fi
-
-          rollback_frontend() {
-            status=$?
-            if [[ $status -ne 0 ]]; then
-              "${compose[@]}" rm -sf frontend || true
-              if [[ "$had_frontend" == true ]]; then
-                docker rename "$backup_name" beatbound-frontend
-                docker start beatbound-frontend
-              fi
-            fi
-            return "$status"
-          }
-          trap rollback_frontend EXIT
 
           "${compose[@]}" up -d --no-build --no-deps backend frontend
           docker exec beatbound-frontend nginx -t
@@ -207,6 +232,7 @@ jobs:
           if [[ "$had_frontend" == true ]]; then
             docker rm "$backup_name"
           fi
+          had_frontend=false
           trap - EXIT
           docker image prune -f
           REMOTE
