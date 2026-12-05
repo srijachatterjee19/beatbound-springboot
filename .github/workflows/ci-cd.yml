@@ -21,6 +21,11 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Validate production Compose configuration
+        env:
+          FRONTEND_PORT: '80'
+        run: docker compose -p beatbound-backend-springboot -f docker-compose.yml -f docker-compose.prod.yml config --quiet
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
