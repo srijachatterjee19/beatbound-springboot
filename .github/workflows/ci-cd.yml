@@ -106,9 +106,9 @@ jobs:
           test -n "$EC2_SSH_KEY"
           test -n "$EC2_KNOWN_HOSTS"
           install -m 700 -d ~/.ssh
-          printf '%s\\n' "$EC2_SSH_KEY" > ~/.ssh/beatbound_ec2
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/beatbound_ec2
           chmod 600 ~/.ssh/beatbound_ec2
-          printf '%s\\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
 
       - name: Update checkout and restart the stack
@@ -122,7 +122,7 @@ jobs:
           test -n "$EC2_HOST"
           test -n "$EC2_USER"
           test -n "$EC2_APP_DIR"
-          ssh -i ~/.ssh/beatbound_ec2 -o IdentitiesOnly=yes "$EC2_USER@$EC2_HOST" \\
+          ssh -i ~/.ssh/beatbound_ec2 -o IdentitiesOnly=yes "$EC2_USER@$EC2_HOST" \
             "bash -s -- '$EC2_APP_DIR' '$IMAGE_TAG' '$IMAGE_OWNER'" <<'REMOTE'
           set -euo pipefail
           app_dir="$1"
