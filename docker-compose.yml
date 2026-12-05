@@ -5,6 +5,7 @@
 #   then open http://localhost:3000 (dashboard "Beatbound"); Prometheus is on http://localhost:9090
 services:
   frontend:
+    image: ${FRONTEND_IMAGE:-beatbound-frontend:local}
     build: ./frontend
     ports:
       - "${FRONTEND_PORT:-8080}:80"
@@ -12,6 +13,7 @@ services:
       - backend
 
   backend:
+    image: ${BACKEND_IMAGE:-beatbound-backend:local}
     build: .
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/beatbound
@@ -40,7 +42,7 @@ services:
       POSTGRES_USER: beatbound
       POSTGRES_PASSWORD: beatbound
     ports:
-      # host port is configurable in case 5432 is taken: DB_PORT=5433 docker compose up -d
+      # host port is configurable in case 5432 is taken: DB_PORT=5433 docker compose up
       - "${DB_PORT:-5432}:5432"
     volumes:
       - beatbound-db:/var/lib/postgresql/data

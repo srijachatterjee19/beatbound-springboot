@@ -67,7 +67,7 @@ const MusicPlayer = () => {
   const dispatch = useDispatch();
   // Dummy data: 180 seconds = 3 minutes
 //   const duration = 180; 
-  const { currentTrack, isPlaying, volume } = useSelector((state) => state.player);
+  const { currentTrack, isPlaying } = useSelector((state) => state.player);
 
   const [currentTime, setCurrentTime] = useState(0);
   // const [isPaused, setIsPaused] = useState(true);
@@ -161,7 +161,7 @@ const MusicPlayer = () => {
       audio.removeEventListener('canplay', onCanPlay);
       audio.removeEventListener('error', onError);
     };
-  }, []);
+  }, [dispatch]);
 
 
   useEffect(() => {

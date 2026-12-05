@@ -1,0 +1,9 @@
+services:
+  frontend:
+    container_name: beatbound-frontend
+    ports:
+      - "443:443"
+    volumes:
+      - /home/ec2-user/beatbound-deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - /home/ec2-user/certbot/www:/var/www/certbot:ro
+      - /home/ec2-user/letsencrypt:/etc/letsencrypt:ro
