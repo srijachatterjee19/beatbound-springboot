@@ -55,5 +55,7 @@ export default function () {
   } else {
     url = `${BASE}?page=${Math.floor(Math.random() * 50)}`;
   }
-  check(http.get(url), { '200': (r) => r.status === 200 });
+  // Group every request under the mode's name instead of its URL: random pages and search terms
+  // would otherwise make one k6 metric series per URL (thousands when sent to Prometheus)
+  check(http.get(url, { tags: { name: MODE } }), { '200': (r) => r.status === 200 });
 }

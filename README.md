@@ -36,3 +36,22 @@ Run the test suite:
 ```
 
 For the large-catalogue benchmark, see [`scripts/seed-bulk.sql`](scripts/seed-bulk.sql) and [`scripts/k6-catalog.js`](scripts/k6-catalog.js).
+
+## Observability
+
+Prometheus and Grafana run locally as an opt-in Compose profile:
+
+```bash
+docker compose --profile observability up -d prometheus grafana
+```
+
+Open Grafana at http://localhost:3000 for the **Beatbound** dashboard. It shows requests/s, latency and errors per route, offset vs cursor pagination, Tomcat threads, CPU, the DB connection pool and the Redis cache hit ratio. Prometheus is at http://localhost:9090.
+
+To show k6's own numbers on the same dashboard:
+
+```bash
+export K6_PROMETHEUS_RW_SERVER_URL=http://localhost:9090/api/v1/write
+export K6_PROMETHEUS_RW_TREND_AS_NATIVE_HISTOGRAM=true
+export K6_SYSTEM_TAGS=status,method,name,scenario,expected_response
+MODE=cursor VUS=10 DUR=15s k6 run -o experimental-prometheus-rw scripts/k6-catalog.js
+```

@@ -1,5 +1,10 @@
 server:
   port: ${PORT:5001}
+  tomcat:
+    # Exposes tomcat_threads_busy_threads / tomcat_threads_config_max_threads on /metrics,
+    # to see the worker pool fill up under load
+    mbeanregistry:
+      enabled: true
 
 spring:
   application:
