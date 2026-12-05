@@ -39,7 +39,7 @@ Run the test suite:
 
 For the large-catalogue benchmark, see [`scripts/seed-bulk.sql`](scripts/seed-bulk.sql) and [`scripts/k6-catalog.js`](scripts/k6-catalog.js).
 
-## Observability
+<!-- ## Observability
 
 Prometheus and Grafana run locally as an opt-in Compose profile:
 
@@ -56,4 +56,4 @@ export K6_PROMETHEUS_RW_SERVER_URL=http://localhost:9090/api/v1/write
 export K6_PROMETHEUS_RW_TREND_AS_NATIVE_HISTOGRAM=true
 export K6_SYSTEM_TAGS=status,method,name,scenario,expected_response
 MODE=cursor VUS=10 DUR=15s k6 run -o experimental-prometheus-rw scripts/k6-catalog.js
-```
+``` -->
