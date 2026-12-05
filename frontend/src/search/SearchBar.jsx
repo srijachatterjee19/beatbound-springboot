@@ -4,6 +4,7 @@ import { fetchSongs, songsUrl, MIN_QUERY_LENGTH } from './searchSlice';
 import { setTrack,togglePlay } from '../music-player/playerSlice';
 import Highlight from '../utils/Highlight';
 import { containsTerm } from '../utils/containsTerm';
+import AlbumCover from '../album-cover/AlbumCover';
 
 const SUGGESTION_COUNT = 4;
 
@@ -38,7 +39,8 @@ const SearchCard = memo(({ item, isPlaying, isCurrent }) => {
       title={isPlayable ? undefined : 'No audio file for this song yet'}
     >
 
-      <div className="album-placeholder">
+      <div className="album-placeholder has-cover">
+        <AlbumCover artist={item.artist} album={item.album} />
 
         {isPlayable && (
           <div className="overlay">
@@ -190,7 +192,9 @@ const SearchBar = () => {
                       // user's term and the results page shows every match for it
                       onMouseDown={() => handleFinalSearch(query)}
                     >
-                      <div className="mini-art">♪</div>
+                      <div className="mini-art">
+                        <AlbumCover artist={hit.artist} album={hit.album} />
+                      </div>
                       <div className="mini-text">
                         <span className="mini-title"><Highlight text={hit.title} term={currentSuggestions.term} /></span>
                         <span className="mini-subtitle">

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef} from 'react';
 import { useSelector,useDispatch } from 'react-redux';
 import { togglePlay } from './playerSlice';
 import { createLogger } from '../utils/logger';
+import AlbumCover from '../album-cover/AlbumCover';
 
 const log = createLogger('MusicPlayer');
 
@@ -241,14 +242,19 @@ const MusicPlayer = () => {
         <div className="player-wrapper">
             <div className="player-pill">
             <div className="player-info">
-                {/* <p className="player-album-name">Dreamy 4</p>
-                <p className="player-artist-name">YuraSoops</p> */}
-                <p className="player-album-name">
-                  {currentTrack?.title || "No song"}
-                </p>
-                <p className="player-artist-name">
-                  {currentTrack?.artist || ""}
-                </p>
+                {currentTrack && (
+                  <div className="player-cover">
+                    <AlbumCover artist={currentTrack.artist} album={currentTrack.album} />
+                  </div>
+                )}
+                <div className="player-text">
+                  <p className="player-album-name">
+                    {currentTrack?.title || "No song"}
+                  </p>
+                  <p className="player-artist-name">
+                    {currentTrack?.artist || ""}
+                  </p>
+                </div>
             </div>
 
             <div className="progress-container">
