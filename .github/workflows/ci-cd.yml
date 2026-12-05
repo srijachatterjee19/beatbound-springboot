@@ -108,6 +108,19 @@ jobs:
           app=/home/ec2-user/beatbound-backend-springboot
           registry=188638697662.dkr.ecr.ap-south-1.amazonaws.com
           tag=__TAG__
+          backup=beatbound-frontend-rollback
+          had_frontend=false
+          cleanup() {
+            result=$?
+            docker logout "$registry" >/dev/null 2>&1 || true
+            if [[ $result -ne 0 && "$had_frontend" == true ]]; then
+              docker compose -p beatbound-backend-springboot -f docker-compose.yml -f docker-compose.prod.yml rm -sf frontend || true
+              docker rename "$backup" beatbound-frontend
+              docker start beatbound-frontend
+            fi
+            return "$result"
+          }
+          trap cleanup EXIT
           expected=https://github.com/srijachatterjee19/beatbound-springboot.git
           origin="$(sudo -u ec2-user git -C "$app" remote get-url origin)"
           case "$origin" in "$expected"|git@github.com:srijachatterjee19/beatbound-springboot.git|https://github.com/srijachatterjee19/beatbound-backend-springboot.git|git@github.com:srijachatterjee19/beatbound-backend-springboot.git) ;; *) echo "Unexpected Git remote"; exit 1;; esac
@@ -121,9 +134,23 @@ jobs:
           docker compose -p beatbound-backend-springboot -f docker-compose.yml -f docker-compose.prod.yml config --quiet
           aws ecr get-login-password --region ap-south-1 | docker login --username AWS --password-stdin "$registry"
           docker compose -p beatbound-backend-springboot -f docker-compose.yml -f docker-compose.prod.yml pull backend frontend
+          if docker container inspect "$backup" >/dev/null 2>&1; then echo "Rollback container already exists"; exit 1; fi
+          if docker container inspect beatbound-frontend >/dev/null 2>&1; then
+            docker stop beatbound-frontend
+            docker rename beatbound-frontend "$backup"
+            had_frontend=true
+          fi
           docker compose -p beatbound-backend-springboot -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build --no-deps backend frontend
           docker exec beatbound-frontend nginx -t
-          curl --silent --show-error --fail --insecure https://127.0.0.1/ --output /dev/null
+          healthy=false
+          for attempt in {1..15}; do
+            if curl --silent --show-error --fail --insecure https://127.0.0.1/ --output /dev/null; then healthy=true; break; fi
+            sleep 2
+          done
+          if [[ "$healthy" != true ]]; then echo "HTTPS health check failed"; exit 1; fi
+          if [[ "$had_frontend" == true ]]; then docker rm "$backup"; fi
+          had_frontend=false
+          trap - EXIT
           docker logout "$registry"
           REMOTE
           )"
