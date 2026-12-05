@@ -131,10 +131,15 @@ jobs:
 
           expected_origin='https://github.com/srijachatterjee19/beatbound-springboot.git'
           actual_origin="$(git -C "$app_dir" remote get-url origin)"
-          if [[ "$actual_origin" != "$expected_origin" && "$actual_origin" != 'git@github.com:srijachatterjee19/beatbound-springboot.git' ]]; then
+          if [[ "$actual_origin" != "$expected_origin" \
+                && "$actual_origin" != 'git@github.com:srijachatterjee19/beatbound-springboot.git' \
+                && "$actual_origin" != 'https://github.com/srijachatterjee19/beatbound-backend-springboot.git' \
+                && "$actual_origin" != 'git@github.com:srijachatterjee19/beatbound-backend-springboot.git' ]]; then
             echo "Unexpected Git remote in $app_dir; refusing deployment."
             exit 1
           fi
+          # Existing clones keep the old GitHub URL after a repository rename.
+          git -C "$app_dir" remote set-url origin "$expected_origin"
           if [[ -n "$(git -C "$app_dir" status --porcelain)" ]]; then
             echo "Working tree in $app_dir has local changes; refusing to overwrite them."
             exit 1
