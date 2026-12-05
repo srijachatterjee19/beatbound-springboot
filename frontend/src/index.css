@@ -172,9 +172,29 @@ h1, h2, h3, p, span {
 }
 /* Icon Spacing */
 .mini-art {
-  font-size: 1.2rem;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
   margin-right: 15px;
-  color: #1db954; /* Spotify Green for the icon */
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+/* Generated album cover (AlbumCover.jsx): fills whatever box it's placed in */
+.album-cover {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.album-placeholder .album-cover {
+  position: absolute;
+  inset: 0;
+}
+
+/* The loading shimmer is for an empty box; a cover is already there */
+.album-placeholder.has-cover::after {
+  display: none;
 }
 
 /* Text Stack */
@@ -593,8 +613,29 @@ h1, h2, h3, p, span {
 }
 
 .player-info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
   text-align: center;
   width: 100%;
+}
+
+.player-cover {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+/* min-width: 0 lets a long title shrink and show its ellipsis instead of widening the pill */
+.player-text {
+  min-width: 0;
+}
+
+.player-cover + .player-text {
+  text-align: left;
 }
 
 .player-album-name {
