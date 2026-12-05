@@ -75,7 +75,7 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: |
-            188638697662.dkr.ecr.ap-south-1.amazonaws.com/beatbound-backend:${ github.sha }}
+            188638697662.dkr.ecr.ap-south-1.amazonaws.com/beatbound-backend:${{ github.sha }}
             188638697662.dkr.ecr.ap-south-1.amazonaws.com/beatbound-backend:latest
       - uses: docker/build-push-action@v6
         with:
@@ -83,7 +83,7 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: |
-            188638697662.dkr.ecr.ap-south-1.amazonaws.com/beatbound-frontend:${ github.sha }}
+            188638697662.dkr.ecr.ap-south-1.amazonaws.com/beatbound-frontend:${{ github.sha }}
             188638697662.dkr.ecr.ap-south-1.amazonaws.com/beatbound-frontend:latest
 
   deploy:
@@ -93,7 +93,7 @@ jobs:
     permissions:
       id-token: write
     env:
-      IMAGE_TAG: ${ github.sha }}
+      IMAGE_TAG: ${{ github.sha }}
     steps:
       - uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -127,7 +127,7 @@ jobs:
           docker logout "$registry"
           REMOTE
           )"
-          script="$script//__TAG__/$IMAGE_TAG}"
+          script="${script//__TAG__/$IMAGE_TAG}"
           jq -n --arg command "$script" '{commands: [$command]}' > "$RUNNER_TEMP/ssm.json"
           id="$(aws ssm send-command --instance-ids i-0aa8f63a02f05cc9d --document-name AWS-RunShellScript --parameters "file://$RUNNER_TEMP/ssm.json" --query Command.CommandId --output text)"
           for attempt in {1..60}; do
